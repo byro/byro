@@ -28,7 +28,7 @@ platformdirs==4.13.5
 pygments==2.21.0
 pymdown-extensions==12.3
 python-dateutil==4.0.0
-pyyaml==6.0.3
+pyyaml==6.0.4
 pyyaml-env-tag==1.1
 six==1.17.0
 tomli==2.5.0
