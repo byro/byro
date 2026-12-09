@@ -5,16 +5,16 @@ name: PR title
 # (.github/release-drafter.yml), so it replaces the former changelog labels.
 # Contributor guidance: docs/en/development/contributing.md
 #
-# pull_request_target runs this workflow definition from main, also for pull
-# requests from forks, where a contributor cannot alter it. That is safe here
-# because the job never checks out or runs code from the pull request: it only
-# reads the title through the API with a read-only token.
+# Runs on pull_request. The job only reads the title through the API with a
+# read-only token and never checks out or runs code from the pull request, so
+# it needs no secrets. pull_request is therefore sufficient and avoids the
+# default restriction on pull_request_target in public repositories.
 #
 # "synchronize" is required for a required status check: the check is attached
 # to the head commit, so every push needs a fresh result.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [ opened, reopened, edited, synchronize ]
 
 permissions: {}
