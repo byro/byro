@@ -16,6 +16,8 @@ site_dir = "docs/_build/zensical/en"
 use_directory_urls = true
 strict = true
 
+extra_css = ["stylesheets/byro.css"]
+
 nav = [
   { "Getting started" = "index.md" },
   { "Installation" = [
@@ -90,6 +92,7 @@ nav = [
       { "Overview" = "development/overview.md" },
       { "Development setup" = "development/setup.md" },
       { "Contributing" = "development/contributing.md" },
+      { "Design" = "development/design.md" },
       { "Working on the documentation" = "development/documentation.md" },
       { "Releasing byro" = "development/releasing.md" },
     ] },
@@ -133,12 +136,16 @@ toggle.name = "Switch to light mode"
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to system preference"
 
