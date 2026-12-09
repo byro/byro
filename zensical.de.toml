@@ -16,6 +16,8 @@ site_dir = "docs/_build/zensical/de"
 use_directory_urls = true
 strict = true
 
+extra_css = ["stylesheets/byro.css"]
+
 nav = [
   { "Erste Schritte" = "index.md" },
   { "Installation" = [
@@ -90,6 +92,7 @@ nav = [
       { "Überblick" = "development/overview.md" },
       { "Entwicklungs-Setup" = "development/setup.md" },
       { "Mitwirken" = "development/contributing.md" },
+      { "Gestaltung" = "development/design.md" },
       { "An der Dokumentation arbeiten" = "development/documentation.md" },
       { "byro veröffentlichen" = "development/releasing.md" },
     ] },
@@ -133,12 +136,16 @@ toggle.name = "Zum hellen Design wechseln"
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/sun"
 toggle.name = "Zum dunklen Design wechseln"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/moon"
 toggle.name = "Systemeinstellung verwenden"
 

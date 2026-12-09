@@ -1,0 +1,42 @@
+/*
+ * byro documentation colors.
+ *
+ * Applies the byro color system (see Development -> Design) to the Zensical
+ * "modern" theme: light scheme = default, dark scheme = slate. The palette's
+ * primary and accent are set to "custom" in zensical.{de,en}.toml so these
+ * variables take effect. Links and active navigation follow the primary
+ * color; the modern header uses the default background, not the primary
+ * color, so it stays light as on byro.info.
+ */
+
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: #ffffff;
+  --md-default-fg-color: #212529;
+  --md-default-fg-color--light: #56616b; /* muted text */
+
+  --md-primary-fg-color: #005da5;
+  --md-primary-fg-color--light: #005da5;
+  --md-primary-fg-color--dark: #005da5;
+  --md-accent-fg-color: #005da5;
+  --md-typeset-a-color: #005da5;
+
+  --md-code-fg-color: #212529;
+  --md-code-bg-color: #f8f9fa;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-hue: 210; /* cool gray, matches #212529, tints the derived tones */
+
+  --md-default-bg-color: #212529;
+  --md-default-fg-color: #dae0e4;
+  --md-default-fg-color--light: #adb5bd; /* muted text */
+
+  --md-primary-fg-color: #74b5e7;
+  --md-primary-fg-color--light: #74b5e7;
+  --md-primary-fg-color--dark: #74b5e7;
+  --md-accent-fg-color: #74b5e7;
+  --md-typeset-a-color: #74b5e7;
+
+  --md-code-fg-color: #dae0e4;
+  --md-code-bg-color: #1a1d20;
+}
