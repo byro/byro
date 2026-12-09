@@ -9,10 +9,9 @@
 # mergedeep, watchdog, ...) even though Zensical does not use mkdocs; that
 # transitive weight is accepted for the Python API reference (AP05). See
 # docs/README.md.
-click==8.5.0
-deepmerge==3.0.1
+click==8.5.1
 ghp-import==2.1.0
-griffelib==2.4.0
+griffelib==2.4.1
 jinja2==3.1.6
 markdown==3.11.4
 markupsafe==3.0.4
@@ -22,15 +21,16 @@ mkdocs-autorefs==1.4.5
 mkdocs-get-deps==0.2.2
 mkdocstrings==1.0.8
 mkdocstrings-python==2.0.11
-packaging==26.3
+packaging==26.4
 pathspec==1.1.1
-platformdirs==4.13.5
+platformdirs==4.14.10
 pygments==2.21.0
-pymdown-extensions==12.3
+pymdown-extensions==13.1.2
 python-dateutil==4.0.0
 pyyaml==6.0.4
 pyyaml-env-tag==1.1
-six==1.17.0
 tomli==2.5.0
-watchdog==6.0.0
-zensical==0.0.71
+tzdata==2026.6
+watchdog==7.1.1
+zensical==0.1.5
+zensical-ui==0.0.44
