@@ -33,4 +33,4 @@ tomli==2.5.0
 tzdata==2026.6
 watchdog==7.1.1
 zensical==0.1.5
-zensical-ui==0.0.44
+zensical-ui==0.0.45
