@@ -497,6 +497,8 @@ class Member(Auditable, models.Model, LogTargetMixin):
                 for _receiver, response in responses
                 if response and not isinstance(response, Exception)
             ]
+        # Failures are raised outside the override, so the office user reads
+        # the error in the language of the request.
         for _receiver, response in responses:
             if isinstance(response, Exception):
                 raise SendMailException(
