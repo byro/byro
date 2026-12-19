@@ -2,8 +2,12 @@ import django.dispatch
 
 new_member_mail_information = django.dispatch.Signal()
 """
-Receives the new member as signal. Response will be added to the email
-welcoming the new member.
+Receives the member as signal. Response will be added to the email
+welcoming the member. Sent whenever a welcome email is created: when a member
+with an email address is added, and when a welcome email is created again
+from the member's "Operations" tab. Empty responses are skipped. If a
+receiver raises an exception, no welcome email is created; when a member is
+being added, adding the member fails as well.
 """
 new_member_office_mail_information = django.dispatch.Signal()
 """

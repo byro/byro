@@ -2,17 +2,26 @@ import threading
 
 import pytest
 from dateutil.relativedelta import relativedelta
+from django.contrib import messages
 from django.contrib.messages import get_messages
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import include, path, reverse
 from django.utils.timezone import now
+from django.utils.translation import gettext_lazy
 
-from byro.common.models import LogEntry
+from byro.common.models import Configuration, LogEntry
 from byro.documents.models import Document
-from byro.mails.models import MemberPGPKey, PGPKeySource, PGPKeyStatus
-from byro.members.models import FeeIntervals, Member
+from byro.mails.models import (
+    EMail,
+    MailTemplate,
+    MemberPGPKey,
+    PGPKeySource,
+    PGPKeyStatus,
+    RecipientType,
+)
+from byro.members.models import FeeIntervals, Member, MemberTypes
 from byro.members.timeline import get_document_timeline
 from byro.office.views import members as members_views
 
@@ -372,6 +381,226 @@ def test_members_operations_redirect_ignores_query_string(member, logged_in_clie
     assert response["Location"] == reverse(
         "office:members.operations", kwargs={"pk": member.pk}
     )
+
+
+WELCOME_MAIL_BUTTON = "submit_member_welcome_email_create"
+
+
+def create_welcome_mail(client, member):
+    return client.post(
+        reverse("office:members.operations", kwargs={"pk": member.pk}),
+        {WELCOME_MAIL_BUTTON: "create"},
+    )
+
+
+def operations_page(client, member):
+    response = client.get(
+        reverse("office:members.operations", kwargs={"pk": member.pk})
+    )
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def welcome_mail_log_entries(member):
+    return member.log_entries().filter(action_type="byro.members.welcome_email_created")
+
+
+def message_texts(response, level):
+    return [
+        str(message)
+        for message in get_messages(response.wsgi_request)
+        if message.level == level
+    ]
+
+
+def assert_no_welcome_mail_created(member):
+    assert not EMail.objects.exists()
+    assert not welcome_mail_log_entries(member).exists()
+
+
+@pytest.fixture
+def welcome_template():
+    config = Configuration.get_solo()
+    config.welcome_member_template = MailTemplate.objects.create(
+        subject="Welcome {member_name}",
+        text="Hello {member_name}, number {number}\n\n{additional_information}",
+    )
+    config.save()
+    return config.welcome_member_template
+
+
+@pytest.mark.django_db
+def test_members_create_welcome_mail_with_current_data(
+    member, logged_in_client, user, welcome_template
+):
+    member.name = "Jona Renamed"
+    member.number = "42"
+    member.save()
+    assert WELCOME_MAIL_BUTTON in operations_page(logged_in_client, member)
+
+    response = create_welcome_mail(logged_in_client, member)
+
+    assert response.status_code == 302
+    assert response["Location"] == reverse(
+        "office:members.operations", kwargs={"pk": member.pk}
+    )
+    mail = EMail.objects.get()
+    assert mail.template == welcome_template
+    assert mail.subject == "Welcome Jona Renamed"
+    assert mail.text.startswith("Hello Jona Renamed, number 42\n\n")
+    assert member.profile_memberpage.get_url() in mail.text
+    assert mail.to_type == RecipientType.MEMBER
+    assert mail.to == ""
+    assert mail.get_member_recipients() == [member]
+    assert mail.sent is None
+    (entry,) = welcome_mail_log_entries(member)
+    assert entry.user == user
+    assert message_texts(response, messages.SUCCESS) == [
+        "A welcome mail with the current member data was placed in the outbox."
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("email", (None, "", "not-an-email"))
+def test_members_create_welcome_mail_needs_a_valid_address(
+    member, logged_in_client, welcome_template, email
+):
+    member.email = email
+    member.save()
+
+    response = create_welcome_mail(logged_in_client, member)
+
+    assert response.status_code == 302
+    assert_no_welcome_mail_created(member)
+    assert message_texts(response, messages.ERROR) == [
+        "This member has no valid email address, so no welcome mail was created."
+    ]
+
+
+@pytest.mark.django_db
+def test_members_welcome_mail_needs_a_welcome_template(member, logged_in_client):
+    config = Configuration.get_solo()
+    config.welcome_member_template = None
+    config.save()
+
+    assert WELCOME_MAIL_BUTTON not in operations_page(logged_in_client, member)
+    response = create_welcome_mail(logged_in_client, member)
+
+    assert response.status_code == 302
+    assert_no_welcome_mail_created(member)
+
+
+@pytest.mark.django_db
+def test_members_welcome_mail_is_not_offered_for_external_contacts(
+    logged_in_client, welcome_template
+):
+    contact = Member.all_objects.create(
+        email="contact@example.org",
+        number="E1",
+        name="External Contact",
+        membership_type=MemberTypes.EXTERNAL,
+    )
+
+    assert WELCOME_MAIL_BUTTON not in operations_page(logged_in_client, contact)
+    response = create_welcome_mail(logged_in_client, contact)
+
+    assert response.status_code == 302
+    assert_no_welcome_mail_created(contact)
+
+
+@pytest.mark.django_db
+def test_members_create_welcome_mail_with_broken_template(member, logged_in_client):
+    config = Configuration.get_solo()
+    config.welcome_member_template = MailTemplate.objects.create(
+        subject="Welcome", text="Hello {unknown}"
+    )
+    config.save()
+
+    response = create_welcome_mail(logged_in_client, member)
+
+    assert response.status_code == 302
+    assert_no_welcome_mail_created(member)
+    (error,) = message_texts(response, messages.ERROR)
+    assert "unknown" in error
+
+
+@pytest.mark.django_db
+def test_members_create_welcome_mail_when_plugin_information_fails(
+    member, logged_in_client, welcome_template, mail_information_receiver
+):
+    def broken_receiver(sender, **kwargs):
+        raise RuntimeError("plugin is broken")
+
+    mail_information_receiver(broken_receiver)
+
+    response = create_welcome_mail(logged_in_client, member)
+
+    assert response.status_code == 302
+    assert_no_welcome_mail_created(member)
+    assert message_texts(response, messages.ERROR) == [
+        "A plugin could not add its information to the welcome mail: "
+        "plugin is broken"
+    ]
+
+
+@pytest.mark.django_db
+def test_members_create_welcome_mail_needs_backend_access(
+    member, client, create_user, welcome_template
+):
+    response = create_welcome_mail(client, member)
+
+    assert response.status_code == 302
+    assert response.url.startswith(reverse("common:login"))
+    assert_no_welcome_mail_created(member)
+
+    client.force_login(create_user("no_backend_access"))
+    response = create_welcome_mail(client, member)
+
+    assert response.status_code == 302
+    assert response.url.startswith(reverse("common:login"))
+    assert_no_welcome_mail_created(member)
+
+
+@pytest.mark.django_db
+def test_members_log_shows_created_welcome_mail(
+    member, logged_in_client, welcome_template
+):
+    create_welcome_mail(logged_in_client, member)
+
+    response = logged_in_client.get(
+        reverse("office:members.log", kwargs={"pk": member.pk})
+    )
+
+    assert response.status_code == 200
+    assert "Welcome mail created" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_members_mail_history_and_timeline_after_creating_welcome_mail(
+    member, logged_in_client, welcome_template
+):
+    create_welcome_mail(logged_in_client, member)
+
+    response = logged_in_client.get(
+        reverse("office:members.mails", kwargs={"pk": member.pk})
+    )
+    assert response.status_code == 200
+    assert f"Welcome {member.name}" in response.content.decode()
+    response = logged_in_client.get(
+        reverse("office:members.timeline", kwargs={"pk": member.pk})
+    )
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_members_create_welcome_mail_takes_lazy_plugin_information(
+    member, logged_in_client, welcome_template, mail_information_receiver
+):
+    mail_information_receiver(lambda sender, **kwargs: gettext_lazy("Lazy line"))
+
+    create_welcome_mail(logged_in_client, member)
+
+    assert "Lazy line" in EMail.objects.get().text
 
 
 @pytest.mark.django_db

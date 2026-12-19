@@ -62,7 +62,7 @@ Opening a member shows several tabs:
 | Data | core fields, every membership, adding a new membership, profile plugin fields, change proposals |
 | Timeline | a merged history of finance, mail, operations and document events |
 | Finance | this member's bookings (see the Finances page once it exists) |
-| Operations | leaving, account adjustment (see below) |
+| Operations | leaving, account adjustment, welcome mail (see below) |
 | Mails | mail sent to this member (see the Communication page once it exists) |
 | PGP | managing this member's PGP keys (see [PGP email encryption](../administration/pgp.md#member-keys)) |
 | Documents | uploading and downloading this member's documents (see below) |
@@ -108,6 +108,21 @@ two reasons:
 Amounts can be entered relatively (add/subtract) or absolutely (target
 balance). Details on the account model behind this are on the Finances page
 once it exists.
+
+### Creating the welcome mail again
+
+Also in the "Operations" tab: "Create welcome mail" places a new welcome mail
+for this member in the outbox, for example after their e-mail address has
+changed or if they had none when they were added. The mail is built from the
+welcome template and the member's current data, including what plugins add
+(such as the link to the [member page](member-page.md#access)). Like every
+mail to a member, it is addressed to the member and goes to the address they
+have when the mail is sent. No mail goes to the notification address.
+
+The action is only offered for members, not for external contacts, and only
+if a welcome template is configured. If the member has no valid e-mail
+address, byro creates no mail and shows an error. Each welcome mail created
+this way is recorded in the member's log.
 
 ### Documents
 

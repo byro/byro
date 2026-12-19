@@ -533,10 +533,8 @@ def test_outbox_sends_member_mails_of_a_shared_address_to_each_member(
     assert len(mailoutbox) == 2
 
 
-@pytest.mark.django_db
-def test_welcome_mail_is_addressed_to_the_new_member(
-    member, logged_in_client, configuration
-):
+def add_member_in_office(client, configuration, email):
+    """Add the member "Torsten Est" (2323) through "Members → Add"."""
     configuration.registration_form = [
         {"name": name, "position": position}
         for position, name in enumerate(
@@ -553,18 +551,25 @@ def test_welcome_mail_is_addressed_to_the_new_member(
     ]
     configuration.save()
 
-    response = logged_in_client.post(
+    return client.post(
         reverse("office:members.add"),
         {
             "member__number": "2323",
             "member__name": "Torsten Est",
-            "member__email": member.email,
+            "member__email": email,
             "membership__start": str(now().date()),
             "membership__interval": "1",
             "membership__amount": "10",
         },
         follow=True,
     )
+
+
+@pytest.mark.django_db
+def test_welcome_mail_is_addressed_to_the_new_member(
+    member, logged_in_client, configuration
+):
+    response = add_member_in_office(logged_in_client, configuration, member.email)
 
     assert response.status_code == 200
     new_member = Member.objects.get(number="2323")
@@ -579,6 +584,78 @@ def test_welcome_mail_is_addressed_to_the_new_member(
     assert office.to_type == RecipientType.ADDRESS
     assert office.to == config.backoffice_mail
     assert not office.members.exists()
+
+
+@pytest.mark.django_db
+def test_welcome_mail_contains_the_data_of_the_new_member(
+    logged_in_client, configuration
+):
+    response = add_member_in_office(
+        logged_in_client, configuration, "torsten@example.org"
+    )
+
+    assert response.status_code == 200
+    new_member = Member.objects.get(number="2323")
+    welcome = EMail.objects.get(
+        template=Configuration.get_solo().welcome_member_template
+    )
+    assert welcome.subject == "Welcome to Association Name"
+    assert "Hello Torsten Est," in welcome.text
+    assert "Your member number is 2323." in welcome.text
+    assert new_member.profile_memberpage.get_url() in welcome.text
+
+
+@pytest.mark.django_db
+def test_welcome_mail_skips_empty_plugin_information(
+    logged_in_client, configuration, mail_information_receiver
+):
+    mail_information_receiver(lambda sender, **kwargs: None)
+
+    response = add_member_in_office(
+        logged_in_client, configuration, "torsten@example.org"
+    )
+
+    assert response.status_code == 200
+    new_member = Member.objects.get(number="2323")
+    welcome = EMail.objects.get(
+        template=Configuration.get_solo().welcome_member_template
+    )
+    assert welcome.get_member_recipients() == [new_member]
+    assert new_member.profile_memberpage.get_url() in welcome.text
+
+
+@pytest.mark.django_db
+def test_failing_plugin_information_aborts_adding_the_member(
+    logged_in_client, configuration, mail_information_receiver
+):
+    def broken_receiver(sender, **kwargs):
+        raise RuntimeError("plugin is broken")
+
+    mail_information_receiver(broken_receiver)
+
+    with pytest.raises(SendMailException, match="plugin is broken"):
+        add_member_in_office(logged_in_client, configuration, "torsten@example.org")
+
+    assert not Member.all_objects.filter(number="2323").exists()
+    assert not EMail.objects.exists()
+
+
+@pytest.mark.django_db
+def test_welcome_mail_created_again_is_addressed_to_the_member(
+    family, logged_in_client
+):
+    member_a, member_b = family
+
+    response = logged_in_client.post(
+        reverse("office:members.operations", kwargs={"pk": member_b.pk}),
+        {"submit_member_welcome_email_create": "create"},
+    )
+
+    assert response.status_code == 302, response.content.decode()
+    welcome = EMail.objects.get()
+    assert welcome.to_type == RecipientType.MEMBER
+    assert welcome.to == ""
+    assert welcome.get_member_recipients() == [member_b]
 
 
 @pytest.mark.django_db

@@ -1198,6 +1198,13 @@ msgstr "Beginn"
 msgid "End"
 msgstr "Ende"
 
+#: byro/members/models.py:495
+#, python-brace-format
+msgid "A plugin could not add its information to the welcome mail: {error}"
+msgstr ""
+"Ein Plugin konnte seine Angaben nicht zur Willkommensmail hinzufügen: "
+"{error}"
+
 #: byro/members/models.py:769
 msgid "paid"
 msgstr "bezahlt"
@@ -1259,6 +1266,10 @@ msgstr "Mitglied angelegt"
 #: byro/office/templates/log_entry/byro.members.membership.ended.html:5
 msgid "Membership ended"
 msgstr "Mitgliedschaft beendet"
+
+#: byro/office/templates/log_entry/byro.members.welcome_email_created.html:5
+msgid "Welcome mail created"
+msgstr "Willkommensmail erstellt"
 
 #: byro/office/templates/log_entry/byro.members.updated.html:5
 msgid "Member updated"
@@ -2678,6 +2689,27 @@ msgid ""
 msgstr ""
 "Die Mitgliedschaft wurde beendet. Bitte sieh dir die Benachrichtigungsmails "
 "im Postausgang an."
+
+#: byro/office/views/members.py:1312
+msgid "Welcome mail"
+msgstr "Willkommensmail"
+
+#: byro/office/views/members.py:1314
+msgid "Create welcome mail"
+msgstr "Willkommensmail erstellen"
+
+#: byro/office/views/members.py:1463
+msgid ""
+"This member has no valid email address, so no welcome mail was created."
+msgstr ""
+"Dieses Mitglied hat keine gültige E-Mail-Adresse, daher wurde keine "
+"Willkommensmail erstellt."
+
+#: byro/office/views/members.py:1476
+msgid "A welcome mail with the current member data was placed in the outbox."
+msgstr ""
+"Eine Willkommensmail mit den aktuellen Mitgliedsdaten wurde in den "
+"Postausgang gelegt."
 
 #: byro/office/views/members.py:1345
 msgid "The email was generated and can be sent in the outbox."

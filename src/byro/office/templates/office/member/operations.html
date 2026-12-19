@@ -9,9 +9,11 @@
             {% csrf_token %}
             <div class="card member-form-card">
                 <div class="card-header">{{ title }}</div>
-                <div class="card-body">
-                    {% bootstrap_form form layout='horizontal' %}
-                </div>
+                {% if form.fields %}
+                    <div class="card-body">
+                        {% bootstrap_form form layout='horizontal' %}
+                    </div>
+                {% endif %}
                 <div class="card-footer">
                     {% for name, value in buttons.items %}
                         <button class="btn btn-success" type="submit" name="submit_{{prefix}}_{{name}}">{{value}}</button>

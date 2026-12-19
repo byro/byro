@@ -7,8 +7,9 @@ Zutun verschickt.
 ## Woher Mails kommen
 
 * **Automatisch erzeugt**: Willkommens- und Austrittsmails (siehe
-  [Mitglied anlegen](members.md#mitglied-anlegen) und
-  [Ein-/Austritt](members.md#ein-austritt)), Datenoffenlegungen (einzeln oder
+  [Mitglied anlegen](members.md#mitglied-anlegen),
+  [Willkommensmail erneut erstellen](members.md#willkommensmail-erneut-erstellen)
+  und [Ein-/Austritt](members.md#ein-austritt)), Datenoffenlegungen (einzeln oder
   als Massenaktion, siehe [Mitglieder](members.md#datenoffenlegung)),
   Erinnerungsmails beim Beitragsabgleich (siehe
   [Massenaktionen](members.md#massenaktionen)), Erinnerungen vor dem Ablauf
