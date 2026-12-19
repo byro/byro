@@ -1,5 +1,10 @@
-import pytest
+from datetime import timedelta
+from decimal import Decimal
 
+import pytest
+from django.utils.timezone import now
+
+from byro.bookkeeping.special_accounts import SpecialAccounts
 from byro.members.models import Member, get_next_member_number
 
 
@@ -21,6 +26,30 @@ def test_next_member_number(member):
 @pytest.mark.django_db
 def test_next_member_number_without_member():
     assert get_next_member_number() == 1
+
+
+@pytest.mark.django_db
+def test_with_balance_matches_balance_property(member, book_member_fee):
+    yesterday = now() - timedelta(days=1)
+    book_member_fee(member, 30, value_datetime=yesterday)
+    book_member_fee(member, 20, debit=True, value_datetime=yesterday)
+    book_member_fee(member, 15, debit=True, value_datetime=yesterday)
+    # Neither a future payment nor a booking on another account counts.
+    book_member_fee(member, 100, value_datetime=now() + timedelta(days=10))
+    book_member_fee(member, 50, account=SpecialAccounts.bank)
+    creditor = Member.objects.create(name="Credit Or")
+    book_member_fee(creditor, 12, value_datetime=yesterday)
+    without_bookings = Member.objects.create(name="No Bookings")
+
+    balances = {m.pk: m.current_balance for m in Member.objects.all().with_balance()}
+
+    assert balances == {
+        member.pk: Decimal("-5"),
+        creditor.pk: Decimal("12"),
+        without_bookings.pk: Decimal("0"),
+    }
+    for m in (member, creditor, without_bookings):
+        assert balances[m.pk] == m.balance
 
 
 @pytest.mark.django_db
