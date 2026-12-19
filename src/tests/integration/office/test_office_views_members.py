@@ -590,6 +590,9 @@ def test_members_mail_history_and_timeline_after_creating_welcome_mail(
         reverse("office:members.timeline", kwargs={"pk": member.pk})
     )
     assert response.status_code == 200
+    timeline = response.content.decode()
+    assert "Welcome mail created" in timeline
+    assert "byro.members.welcome_email_created" not in timeline
 
 
 @pytest.mark.django_db

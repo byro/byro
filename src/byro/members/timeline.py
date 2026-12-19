@@ -130,6 +130,8 @@ def get_misc_ops_timeline(member):
             yield dict(base_data, subtype="member-updated", icon="pencil")
         elif entry.action_type == "byro.members.document.created":
             yield dict(base_data, subtype="document-created", icon="file")
+        elif entry.action_type == "byro.members.welcome_email_created":
+            yield dict(base_data, subtype="welcome-email-created", icon="envelope")
         else:
             yield dict(base_data, subtype="other")
 

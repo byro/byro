@@ -1268,6 +1268,7 @@ msgid "Membership ended"
 msgstr "Mitgliedschaft beendet"
 
 #: byro/office/templates/log_entry/byro.members.welcome_email_created.html:5
+#: byro/office/templates/office/member/timeline.html:156
 msgid "Welcome mail created"
 msgstr "Willkommensmail erstellt"
 
