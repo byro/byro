@@ -19,7 +19,8 @@ own page: [Memberships and fees](memberships-and-fees.md).
 * **Search** looks through name, nickname (from the profile plugin) and the
   membership number.
 * **Filters**: Active (default), Inactive, Negative balance, Pending change
-  proposals, All. "Active" means: at least one membership that started in
+  proposals, Names not converted yet (see [Converting names](#converting-names)),
+  All. "Active" means: at least one membership that started in
   the past and either has no end or an end in the future - a computed
   property, not a field you set manually.
 * **Sorting**: clicking a column header sorts by that column; a second
@@ -41,6 +42,16 @@ page once it exists).
 PGP fingerprint, in the order set there. Required fields from that
 configuration cannot be skipped; the membership number is pre-filled with the
 next free numeric value, but you can replace it with any text.
+
+The "Name" group asks for the name fields of the contact type: given name(s)
+and family name for a person (one of the two is enough, for example for a
+single name), the organization name for an organization, the role name for a
+role. If the contact type is part of the form, the page shows only the fields
+of the selected type; without JavaScript it shows all four, and byro rejects
+values that do not belong to the selected type. If the contact type is not
+part of the form, new members are persons. The full name can have at most
+100 characters, including the space between given name and family name; byro
+never shortens it.
 
 On save:
 
@@ -81,11 +92,46 @@ In the "Data" tab, each section (core data, each existing membership, adding
 a new membership, each profile plugin) is its own form; only changed forms
 are applied on save.
 
+**Names:** the core data form shows the four name fields; only the fields
+of the contact type make up the name. Changing the contact type needs a name
+for the new type, and the fields of the previous type are cleared in the same
+step. Clearing all name fields without changing the contact type removes the
+name - this is only possible here, not through the API or the CSV import. If
+the full name really changed and a sort name or a name for direct address is
+filled in, byro asks you to check them; it never changes them itself. For a
+member whose name is not converted yet, the form shows no name fields but a
+note with the button "Convert name" (see below).
+
 **Reviewing change proposals:** if the member proposed changes to their own
 data through the [member page](member-page.md), they show up here to accept
 or reject. Nothing is applied automatically. Accepting a PGP fingerprint
 proposal immediately triggers a keyserver import; an invalid fingerprint is
-rejected with an error instead of being applied.
+rejected with an error instead of being applied. A proposed name is free
+text and cannot be accepted: change the name fields yourself and then close
+the proposal with "Done". "Done" and "Reject" only close a name proposal if
+it still says what the page showed; their log entries do not contain the
+name.
+
+### Converting names
+
+Before the separate name fields existed, byro stored each name in a single
+field. The update keeps every such name exactly as it was, for persons,
+organizations and roles alike, and byro keeps showing it. Nothing is split
+automatically. The member list filter "Names not converted yet" shows the
+members whose name still comes from that field.
+
+"Convert name" on the "Data" tab shows the previous name and asks for the
+contact type and its name fields. "Show preview" shows the previous and the
+new name; nothing is saved yet. "Take over" saves the name fields and removes
+the previous name in one step; "Cancel" leaves everything as it was. If the
+previous name or the contact type of the member changed since the preview was
+shown, nothing is saved and the preview is shown again.
+
+Through the [CSV import](#import) or the [API](../development/api.md), a
+previous name is replaced only by exactly the same name (spaces at the
+beginning and the end do not count), and only if every name field of the
+contact type is given; an empty family name counts as given. A different
+spelling needs the preview in the office.
 
 ### Joining and leaving
 
@@ -170,6 +216,24 @@ import aborts with an error before anything is written.
 * Columns for balance and last fee timestamp create an initial balance for
   **new** members (both columns must be present together).
 * New members with no membership columns are created without a membership.
+* The name columns (given name(s), family name, organization name, role
+  name) and the contact type are applied row by row with the same rules as
+  in the office. A row without name values leaves the name as it is.
+* The "Name" column is computed from the name fields. It may be imported
+  again unchanged, for example from an export; any other value aborts the
+  import.
+* An import never removes an existing name and never changes the contact
+  type to one without a name. A file exported before a name was converted
+  therefore cannot be imported again afterwards: export again.
+* Errors name the row (the header is row 1) and the column; nothing of the
+  import is kept.
+
+To convert names by CSV, export the members with the filter "Names not
+converted yet" and the columns for the internal database ID, the name, the
+contact type and the name fields, fill in the name fields and import the
+file. Leave out the computed columns "Member active?", "Account balance" and
+"Last Member Fee Transaction Timestamp"; they are not meant to be imported
+for existing members.
 
 ## Bulk actions
 
@@ -196,6 +260,7 @@ import aborts with an error before anything is written.
 
 ## Reference: contact type
 
-Every member has a contact type (person, organization, role) with no further
-effect on forms or permissions - purely informational, unless it is exposed
-through the registration form.
+Every member has a contact type (person, organization, role). It decides
+which name fields make up the name: given name(s) and family name for a
+person, the organization name for an organization, the role name for a role.
+It has no effect on permissions.

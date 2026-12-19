@@ -50,9 +50,9 @@ def test_member_field_reading(member, membership, inactive_member):
 def test_member_field_writing(member):
     f = Member.get_fields()
 
-    assert member.name != "Fnord"
-    f["member__name"].setter(member, "Fnord")
-    assert member.name == "Fnord"
+    assert member.name != "Jona Fnord"
+    f["member__family_name"].setter(member, "Fnord")
+    assert member.name == "Jona Fnord"
 
 
 @pytest.mark.django_db

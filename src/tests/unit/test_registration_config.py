@@ -120,10 +120,12 @@ def test_create_member_form_adds_missing_mandatory_fields(configuration):
 
     form = CreateMemberForm()
 
+    # without the contact type in the form, members are persons
     assert (
         list(form.fields)
         == [
-            "member__name",
+            "member__given_name",
+            "member__family_name",
             "member__direct_address_name",
             "member__order_name",
         ]
@@ -140,7 +142,8 @@ def test_create_member_form_saves_membership_without_configured_fields(
 
     form = CreateMemberForm(
         data={
-            "member__name": "Torsten Est",
+            "member__given_name": "Torsten",
+            "member__family_name": "Est",
             "member__direct_address_name": "Torsten",
             "member__order_name": "Est",
             "membership__start": "2026-09-01",
@@ -164,3 +167,150 @@ def test_create_member_form_stays_empty_without_config(configuration):
     configuration.save()
 
     assert CreateMemberForm().fields == {}
+
+
+def create_form_data(**fields):
+    data = {
+        "membership__start": "2026-09-01",
+        "membership__interval": FeeIntervals.MONTHLY,
+        "membership__amount": "10",
+    }
+    data.update({f"member__{key}": value for key, value in fields.items()})
+    return data
+
+
+@pytest.fixture
+def form_with_contact_type(configuration):
+    configuration.registration_form = [
+        {"name": "member__member_contact_type", "position": 1},
+        {"name": "member__name", "position": 2},
+    ]
+    configuration.save()
+
+
+@pytest.mark.django_db
+def test_new_config_preselects_the_contact_type_before_the_name(configuration):
+    form = RegistrationConfigForm()
+
+    keys = list(form.fields_extra)
+    assert keys.index("member__member_contact_type") + 1 == keys.index("member__name")
+    assert form.fields["member__member_contact_type__position"].initial == 2
+    # removable like before: the mandatory fields are still the same three
+    assert not form.fields_extra["member__member_contact_type"][2]
+    assert get_mandatory_fields() == MANDATORY_FIELDS
+
+
+@pytest.mark.django_db
+def test_name_stays_one_group_in_the_configurator(configuration):
+    form = RegistrationConfigForm()
+
+    assert "member__name" in form.fields_extra
+    for key in (
+        "member__given_name",
+        "member__family_name",
+        "member__organization_name",
+        "member__role_name",
+        "member__legacy_name",
+    ):
+        assert key not in form.fields_extra
+    # the computed name has no default value of its own
+    assert "member__name__default" not in form.fields
+
+
+@pytest.mark.django_db
+def test_saved_config_keeps_its_positions_and_gets_no_contact_type(configuration):
+    configuration.registration_form = [
+        {"name": "member__email", "position": 1},
+        {"name": "member__name", "position": 2},
+        *({"name": key, "position": i + 3} for i, key in enumerate(MANDATORY_FIELDS)),
+    ]
+    configuration.save()
+
+    form = RegistrationConfigForm()
+
+    assert list(form.fields_extra)[:2] == ["member__email", "member__name"]
+    assert form.fields["member__member_contact_type__position"].initial is None
+
+
+@pytest.mark.django_db
+def test_create_form_offers_the_name_fields_of_every_contact_type(
+    form_with_contact_type,
+):
+    form = CreateMemberForm()
+
+    assert list(form.fields)[:7] == [
+        "member__member_contact_type",
+        "member__given_name",
+        "member__family_name",
+        "member__organization_name",
+        "member__role_name",
+        "member__direct_address_name",
+        "member__order_name",
+    ]
+    assert "member__name" not in form.fields
+    assert "member__legacy_name" not in form.fields
+    assert form.fields["member__member_contact_type"].initial == "person"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "fields,expected",
+    (
+        (
+            {"member_contact_type": "person", "given_name": "Kim", "family_name": ""},
+            "Kim",
+        ),
+        (
+            {
+                "member_contact_type": "organization",
+                "organization_name": " Förderverein e.V. ",
+                "given_name": "",
+            },
+            "Förderverein e.V.",
+        ),
+        (
+            {"member_contact_type": "role", "role_name": "Schatzmeister"},
+            "Schatzmeister",
+        ),
+        ({"member_contact_type": "person"}, None),
+    ),
+)
+def test_create_form_saves_the_name_of_the_contact_type(
+    form_with_contact_type, fields, expected
+):
+    form = CreateMemberForm(data=create_form_data(**fields))
+
+    assert form.is_valid(), form.errors
+    form.save()
+
+    assert form.instance.name == expected
+    assert form.instance.legacy_name is None
+
+
+@pytest.mark.django_db
+def test_create_form_refuses_names_of_another_contact_type(form_with_contact_type):
+    """Without JavaScript all name fields are visible."""
+    form = CreateMemberForm(
+        data=create_form_data(
+            member_contact_type="organization",
+            organization_name="Foo e.V.",
+            given_name="Anna",
+        )
+    )
+
+    assert not form.is_valid()
+    assert list(form.errors) == ["member__given_name"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("length,valid", ((49, True), (50, False)))
+def test_create_form_limits_the_full_name(form_with_contact_type, length, valid):
+    form = CreateMemberForm(
+        data=create_form_data(
+            member_contact_type="person", given_name="A" * length, family_name="B" * 50
+        )
+    )
+
+    assert form.is_valid() == valid
+    if not valid:
+        assert list(form.errors) == ["member__family_name"]

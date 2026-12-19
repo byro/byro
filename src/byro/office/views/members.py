@@ -18,7 +18,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Count, F, Q, Value
-from django.db.models.functions import Coalesce, Length, Lower, NullIf
+from django.db.models.functions import Coalesce, Length, Lower, NullIf, Trim
 from django.dispatch import receiver
 from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import redirect
@@ -43,8 +43,8 @@ from byro.mails.models import EMail, MailTemplate, MemberPGPKey, PGPKeySource
 from byro.mails.pgp import import_member_key, normalize_fingerprint
 from byro.mails.registration import PGP_REGISTRATION_FIELD
 from byro.mails.send import SendMailException
-from byro.members.forms import CreateMemberForm
-from byro.members.models import Member, Membership, MemberTypes
+from byro.members.forms import CreateMemberForm, MemberDataForm, MemberNameTakeoverForm
+from byro.members.models import NAME_PART_FIELDS, Member, Membership, MemberTypes
 from byro.members.signals import (
     leave_member,
     leave_member_mail_information,
@@ -117,6 +117,14 @@ class MemberListMixin:
             qs = qs.filter(change_proposals__isnull=False)
         elif _filter == "inactive":
             qs = qs.filter(inactive_q)
+        elif _filter == "legacy_name":
+            # Names from before the name fields that are not converted yet. A
+            # previous name of spaces only counts as empty.
+            qs = (
+                qs.filter(legacy_name__isnull=False)
+                .alias(legacy_name_trimmed=Trim("legacy_name"))
+                .exclude(legacy_name_trimmed="")
+            )
         else:  # Default to 'active'
             qs = qs.filter(active_q)
         return qs.order_by("-id").distinct()
@@ -418,6 +426,7 @@ class MemberListExportForm(forms.Form):
             ("active", _("Active members")),
             ("negbalance", _("Members with negative balance")),
             ("inactive", _("Only inactive members")),
+            ("legacy_name", _("Members whose name is not converted yet")),
             ("all", _("All members")),
         ]
     )
@@ -634,6 +643,56 @@ class MemberImportError(Exception):
     """
 
 
+#: Import columns of the name fields, handled together for each row.
+NAME_COLUMNS = {f"member__{field}": field for field in NAME_PART_FIELDS}
+
+
+def import_name_columns(view, member, row_number, cells, labels):
+    """Apply the name columns of one CSV row to ``member`` without saving it,
+    with the same rule as the other ways of editing a name. ``cells`` maps
+    field ids to the cell values of the row, ``labels`` field ids to the
+    column headers. Returns whether anything changed; raises
+    ``MemberImportError`` after reporting each problem."""
+
+    def report(field_id, message):
+        messages.error(
+            view.request,
+            _('Row {row}, column "{column}": {message}').format(
+                row=row_number, column=labels[field_id], message=message
+            ),
+        )
+
+    if "member__name" in cells:
+        # The column may be imported again unchanged, e.g. from an export.
+        value, current = cells["member__name"], member.name
+        if value != current and (value or current):
+            report(
+                "member__name",
+                _(
+                    "The name is computed from the name fields and cannot be "
+                    "changed in this column."
+                ),
+            )
+            raise MemberImportError
+    submitted = {
+        NAME_COLUMNS[field_id]: value
+        for field_id, value in cells.items()
+        if field_id in NAME_COLUMNS
+    }
+    try:
+        changes = member.name_changes(
+            submitted, contact_type=cells.get("member__member_contact_type") or None
+        )
+    except ValidationError as e:
+        for field, field_messages in e.message_dict.items():
+            for message in field_messages:
+                report(f"member__{field}", message)
+        raise MemberImportError
+    for field, value in changes.items():
+        setattr(member, field, value)
+    return bool(changes)
+
+
 @transaction.atomic  # noqa
 def default_csv_form_valid(view, form, dialect="excel"):
     mapping = None
@@ -643,7 +702,8 @@ def default_csv_form_valid(view, form, dialect="excel"):
     with form.cleaned_data["upload_file"].open() as fp:
         instream = unicodecsv.DictReader(fp, dialect=dialect, encoding=encoding)
 
-        for indict in instream:
+        # Row numbers as in a spreadsheet: the header is row 1.
+        for row_number, indict in enumerate(instream, start=2):
             if mapping is None:
                 mapping = {}
                 for k in indict.keys():
@@ -680,10 +740,17 @@ def default_csv_form_valid(view, form, dialect="excel"):
                 member = Member.objects.create()
 
             membership_parms = {}
+            name_cells = {}
             for k, v in indict.items():
                 if k.strip() not in mapping:
                     continue
                 field = mapping[k.strip()]
+                if field.field_id in NAME_COLUMNS or field.field_id in (
+                    "member__name",
+                    "member__member_contact_type",
+                ):
+                    name_cells[field.field_id] = v
+                    continue
                 #  FIXME We're special casing the Membership here, but really Field.setter should handle that
                 #  (In the case of 'member.memberships.last()' for the getter it should create a new Membership
                 #  if no Membership exists.)
@@ -711,6 +778,16 @@ def default_csv_form_valid(view, form, dialect="excel"):
                                 create_initial_balance = True
                         else:
                             field.setter(member, v)
+
+            if name_cells:
+                labels = {
+                    field_id: str(field.name) for field_id, field in fields.items()
+                }
+                labels.update(
+                    {field.field_id: verb_name for verb_name, field in mapping.items()}
+                )
+                if import_name_columns(view, member, row_number, name_cells, labels):
+                    have_changes = True
 
             if do_update:
                 if have_changes:
@@ -913,7 +990,11 @@ class MemberDataView(MemberView):
         return (
             [
                 self._instantiate(
-                    forms.modelform_factory(Member, exclude=["membership_type"]),
+                    forms.modelform_factory(
+                        Member,
+                        form=MemberDataForm,
+                        exclude=["membership_type", "legacy_name"],
+                    ),
                     member=obj,
                     instance=obj,
                 )
@@ -959,17 +1040,53 @@ class MemberDataView(MemberView):
         return context
 
     def handle_proposal(self, request):
-        """Accept or reject a single member change proposal. Returns True if a
-        proposal action was handled (and the caller should redirect)."""
+        """Accept, reject or close a single member change proposal. Returns
+        True if a proposal action was handled (and the caller should
+        redirect)."""
         member = self.get_object()
         for key in request.POST:
-            if key.startswith("accept_") or key.startswith("reject_"):
+            if key.startswith(("accept_", "reject_", "done_")):
                 action, _sep, raw_id = key.partition("_")
-                proposal = member.change_proposals.filter(pk=raw_id).first()
+                # Locked, so that a change by the member cannot slip in
+                # between the comparison below and closing the proposal.
+                proposal = (
+                    member.change_proposals.select_for_update()
+                    .filter(pk=raw_id)
+                    .first()
+                )
                 if proposal is None:
                     return True
+                field = proposal.get_field()
+                # Proposals for a computed field (the name) are carried out by
+                # hand. They are closed only if they still say what the page
+                # showed, and their logs hold no names.
+                computed = field is not None and field.read_only
+                if computed and action in ("reject", "done"):
+                    shown = request.POST.get(f"value_{proposal.pk}", "")
+                    if _normalize_newlines(shown) != _normalize_newlines(
+                        proposal.new_value or ""
+                    ):
+                        messages.warning(
+                            request,
+                            _(
+                                "The proposal was changed in the meantime. "
+                                "Please check it again."
+                            ),
+                        )
+                        return True
                 if action == "accept":
                     self.accept_proposal(member, proposal)
+                elif action == "done":
+                    if computed:
+                        member.log(
+                            self, ".data.proposal.completed", field=proposal.field_id
+                        )
+                        proposal.delete()
+                        messages.success(request, _("The proposal was marked as done."))
+                elif computed:
+                    member.log(self, ".data.proposal.rejected", field=proposal.field_id)
+                    proposal.delete()
+                    messages.success(request, _("The proposed change was rejected."))
                 else:
                     member.log(
                         self,
@@ -1012,6 +1129,15 @@ class MemberDataView(MemberView):
                 _("The proposed field no longer exists and was discarded."),
             )
             return
+        if field.read_only:
+            messages.error(
+                self.request,
+                _(
+                    "This proposal cannot be applied automatically. Change the "
+                    "name fields by hand and then mark the proposal as done."
+                ),
+            )
+            return
         model_field = model_field_for(member, field)
         try:
             value = model_field.formfield(required=False).clean(proposal.new_value)
@@ -1037,6 +1163,7 @@ class MemberDataView(MemberView):
         if self.handle_proposal(self.request):
             return redirect(reverse("office:members.data", kwargs=self.kwargs))
         any_changed = False
+        old_name = self.get_object().name
         form_list = self.get_forms()
         for form in form_list:
             if not form.is_valid():
@@ -1048,10 +1175,97 @@ class MemberDataView(MemberView):
                 any_changed = True
                 form.save()
         if any_changed:
-            self.get_object().log(self, ".updated")
+            member = self.get_object()
+            member.log(self, ".updated")
             messages.success(self.request, _("Your changes have been saved."))
+            warn_about_short_names(self.request, member, old_name)
             update_member.send_robust(sender=self.request, form_list=form_list)
         return redirect(reverse("office:members.data", kwargs=self.kwargs))
+
+
+def _normalize_newlines(text):
+    # Browsers submit line breaks of form values as CRLF.
+    return text.replace("\r\n", "\n")
+
+
+def warn_about_short_names(request, member, old_name):
+    """Ask to check the sort name and the name for direct address after the
+    name really changed. They may have been entered by hand, so they are
+    never changed here."""
+    if member.name != old_name and (member.order_name or member.direct_address_name):
+        messages.warning(
+            request,
+            _(
+                "The name has changed. Please check the sort name and the name "
+                "for direct address."
+            ),
+        )
+
+
+class MemberNameView(MemberView):
+    """Replaces the previous name of a member by name fields, after a preview.
+
+    Nothing is saved before the preview is confirmed. The confirmation is
+    checked against the record as it is then: if its previous name or its
+    contact type changed since the page was shown, nothing is saved."""
+
+    template_name = "office/member/name.html"
+
+    def data_url(self):
+        return reverse("office:members.data", kwargs={"pk": self.kwargs["pk"]})
+
+    def already_converted(self):
+        messages.info(self.request, _("The name of this member is already converted."))
+        return redirect(self.data_url())
+
+    def render_form(self, form, preview=False):
+        self.object = self.get_object()
+        context = self.get_context_data(form=form, preview=preview)
+        return self.render_to_response(context)
+
+    def get(self, request, *args, **kwargs):
+        member = self.get_object()
+        if not member.has_legacy_name:
+            return self.already_converted()
+        return self.render_form(MemberNameTakeoverForm(member=member))
+
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        member = Member.all_objects.select_for_update().get(pk=self.kwargs["pk"])
+        if not member.has_legacy_name:
+            return self.already_converted()
+        form = MemberNameTakeoverForm(data=request.POST, member=member)
+        if not form.is_valid():
+            return self.render_form(form)
+        if (
+            form.cleaned_data["previous_name"] != member.legacy_name
+            or form.cleaned_data["previous_contact_type"] != member.member_contact_type
+        ):
+            messages.warning(
+                request,
+                _(
+                    "The member was changed in the meantime. Please check the "
+                    "preview again."
+                ),
+            )
+            data = request.POST.copy()
+            data["previous_name"] = member.legacy_name
+            data["previous_contact_type"] = member.member_contact_type
+            form = MemberNameTakeoverForm(data=data, member=member)
+            return self.render_form(form, preview=form.is_valid())
+        if "edit" in request.POST:
+            return self.render_form(form)
+        if "confirm" not in request.POST:
+            return self.render_form(form, preview=True)
+
+        old_name = member.name
+        for field, value in form.changes.items():
+            setattr(member, field, value)
+        member.save()
+        member.log(self, ".updated")
+        messages.success(request, _("The name was converted."))
+        warn_about_short_names(request, member, old_name)
+        return redirect(self.data_url())
 
 
 class MemberPGPView(MemberView):

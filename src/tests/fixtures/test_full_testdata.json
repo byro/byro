@@ -8578,7 +8578,7 @@
         "pk": 1,
         "fields": {
             "number": "1",
-            "name": "Francis Foundingmember",
+            "legacy_name": "Francis Foundingmember",
             "address": "Foo St 1\nSome Place",
             "email": "francis@group.org",
             "membership_type": "member",
@@ -8590,7 +8590,7 @@
         "pk": 2,
         "fields": {
             "number": "2",
-            "name": "Yohnny Yolo",
+            "legacy_name": "Yohnny Yolo",
             "address": "Bar St 1\nSome Distant Place",
             "email": "yolo@group.org",
             "membership_type": "member",
@@ -8602,7 +8602,7 @@
         "pk": 3,
         "fields": {
             "number": "3",
-            "name": "Olga Occasional",
+            "legacy_name": "Olga Occasional",
             "address": "Currently unknown",
             "email": "olga@group.org",
             "membership_type": "member",
@@ -8614,7 +8614,7 @@
         "pk": 4,
         "fields": {
             "number": "4",
-            "name": "Dennis Diligent",
+            "legacy_name": "Dennis Diligent",
             "address": "Best St 3\nFoo Town\nMy Country\nEarth\nUniverse",
             "email": "dennis@group.org",
             "membership_type": "member",
@@ -8626,7 +8626,7 @@
         "pk": 5,
         "fields": {
             "number": "5",
-            "name": "Omar Overachiever",
+            "legacy_name": "Omar Overachiever",
             "address": "SuperBest St 3\nSuperFoo Town",
             "email": "omar@group.org",
             "membership_type": "member",
@@ -8638,7 +8638,7 @@
         "pk": 6,
         "fields": {
             "number": "6",
-            "name": "Francine Futuremember",
+            "legacy_name": "Francine Futuremember",
             "address": "Future St 3\nFuture Town",
             "email": "francine@group.org",
             "membership_type": "member",
@@ -8650,7 +8650,7 @@
         "pk": 7,
         "fields": {
             "number": "7",
-            "name": "George Giver",
+            "legacy_name": "George Giver",
             "address": "Generous St 3\nEnd-of-the-rainbow Hearth",
             "email": "george@group.org",
             "membership_type": "member",
@@ -8662,7 +8662,7 @@
         "pk": 8,
         "fields": {
             "number": "8",
-            "name": "Peter Partner",
+            "legacy_name": "Peter Partner",
             "address": "Commune St 3\nFamily Shire",
             "email": "peter@group.org",
             "membership_type": "member",
@@ -8674,7 +8674,7 @@
         "pk": 9,
         "fields": {
             "number": "9",
-            "name": "Aaron Alsopayer",
+            "legacy_name": "Aaron Alsopayer",
             "address": "Commune St 3\nFamily Shire",
             "email": "aaron@group.org",
             "membership_type": "member",

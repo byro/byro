@@ -45,6 +45,44 @@ und Wert, etwa `("Has agreed to receive the newsletter", "True"))`)
 zurückgeben. Implementierst du diese Methode nicht, zeigt byro alle relevanten
 Daten dieses Profils direkt an.
 
+## Der Name eines Mitglieds
+
+`Member.name` berechnet die Datenbank aus den Namensfeldern des Kontakttyps
+des Mitglieds (`given_name`, `family_name`, `organization_name`,
+`role_name`). Bei einem noch nicht umgestellten Namen liefert es den
+bisherigen Namen. Lies es wie bisher, schreibe es aber nicht:
+
+* `Member(name=...)`, `Member.objects.create(name=...)` und der Anlagepfad
+  von `get_or_create()` oder `update_or_create()` mit `name` lösen
+  `TypeError` aus. `save(update_fields=[..., "name"])` und der
+  Aktualisierungspfad von `update_or_create(defaults={"name": ...})` lösen
+  `ValueError` aus.
+* `member.name = ...` mit anschließendem `save()` sowie
+  `Member.objects.update(name=...)` ignoriert Django ohne Fehlermeldung.
+
+Um einen Namen zu ändern, lass `Member.name_changes()` die übermittelten
+Namensfelder prüfen und wende das Ergebnis mit einem Speichern an:
+
+```python
+changes = member.name_changes({"given_name": "Anna", "family_name": "Müller"})
+for field, value in changes.items():
+    setattr(member, field, value)
+member.save()
+```
+
+Die Methode löst `django.core.exceptions.ValidationError` mit Feldschlüsseln
+aus, zum Beispiel wenn der neue Name von einem noch nicht umgestellten
+bisherigen Namen abweicht. Wer die Namensfelder direkt schreibt, umgeht diese
+Prüfungen. Ein Import, der
+`Member.objects.update_or_create(number=..., defaults={"name": ...})`
+verwendet hat, wie der Importbefehl von byro-shackspace, muss das Mitglied
+ohne `name` suchen oder anlegen und den Namen über `name_changes()` setzen.
+
+`Member.get_fields()` bietet die Felder `member__given_name`,
+`member__family_name`, `member__organization_name` und `member__role_name`
+an. `member__name` ist dort schreibgeschützt: Sein `setter` löst
+`NotImplementedError` aus.
+
 ## Eigene Views
 
 Willst du der Mitgliedsansicht einen eigenen Reiter zu deinen Inhalten

@@ -3,10 +3,11 @@ from decimal import Decimal
 from functools import reduce
 
 from dateutil.relativedelta import relativedelta
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Q
 from django.db.models.fields.related import OneToOneRel
-from django.db.models.functions import Coalesce, Round
+from django.db.models.functions import Coalesce, Concat, NullIf, Round, Trim
 from django.urls import reverse
 from django.utils.functional import classproperty
 from django.utils.safestring import mark_safe
@@ -102,6 +103,78 @@ class MemberContactTypes(Choices):
     ROLE = "role"
 
 
+#: The name fields that belong to each contact type. Only these make up the
+#: name of a member of that type.
+NAME_FIELDS = {
+    MemberContactTypes.PERSON: ("given_name", "family_name"),
+    MemberContactTypes.ORGANIZATION: ("organization_name",),
+    MemberContactTypes.ROLE: ("role_name",),
+}
+NAME_PART_FIELDS = ("given_name", "family_name", "organization_name", "role_name")
+#: Every field the computed name depends on.
+NAME_INPUT_FIELDS = frozenset(NAME_PART_FIELDS + ("legacy_name", "member_contact_type"))
+NAME_MAX_LENGTH = 100
+
+
+def _clean_name_part(value):
+    """Submitted name parts without surrounding whitespace; empty means None."""
+    if isinstance(value, str):
+        value = value.strip()
+    return value or None
+
+
+def _name_part_changes(stored, resulting, own_fields, clear_others):
+    changes = {
+        field: value for field, value in resulting.items() if value != stored[field]
+    }
+    if clear_others:
+        changes.update(
+            {
+                field: None
+                for field in NAME_PART_FIELDS
+                if field not in own_fields and stored[field] is not None
+            }
+        )
+    return changes
+
+
+def _name_part(field_name):
+    # TRIM removes spaces only; other whitespace is stripped on input.
+    return NullIf(Trim(field_name), models.Value(""))
+
+
+def member_name_expression():
+    """The database expression behind ``Member.name``. ``Member.compose_name``
+    is its Python counterpart and has to stay in line with it."""
+    person = NullIf(
+        Trim(
+            Concat(
+                Coalesce(Trim("given_name"), models.Value("")),
+                models.Value(" "),
+                Coalesce(Trim("family_name"), models.Value("")),
+            )
+        ),
+        models.Value(""),
+    )
+    legacy_name = models.F("legacy_name")
+    return models.Case(
+        models.When(
+            member_contact_type=MemberContactTypes.PERSON,
+            then=Coalesce(person, legacy_name),
+        ),
+        models.When(
+            member_contact_type=MemberContactTypes.ORGANIZATION,
+            then=Coalesce(_name_part("organization_name"), legacy_name),
+        ),
+        models.When(
+            member_contact_type=MemberContactTypes.ROLE,
+            then=Coalesce(_name_part("role_name"), legacy_name),
+        ),
+        default=legacy_name,
+        output_field=models.CharField(max_length=NAME_MAX_LENGTH),
+    )
+
+
 class MemberQuerySet(models.QuerySet):
     def with_active_membership(self):
         return (
@@ -174,11 +247,20 @@ def get_next_member_number():
 def get_member_data(obj):
     if hasattr(obj, "get_member_data"):
         return obj.get_member_data()
+    # While a member's previous name is in use, "name" already shows it.
     return [
         (field.verbose_name, str(getattr(obj, field.name)))
         for field in obj._meta.fields
         if field.name
-        not in ("id", "created_by", "modified_by", "created", "modified", "member")
+        not in (
+            "id",
+            "created_by",
+            "modified_by",
+            "created",
+            "modified",
+            "member",
+            "legacy_name",
+        )
     ]
 
 
@@ -192,8 +274,33 @@ class Member(Auditable, models.Model, LogTargetMixin):
         blank=True,
         db_index=True,
     )
-    name = models.CharField(
-        max_length=100, verbose_name=_("Name"), null=True, blank=True
+    # Computed by the database from the name fields of the contact type, with
+    # the previous name as fallback. Read-only: write the name fields instead.
+    name = models.GeneratedField(
+        expression=member_name_expression(),
+        output_field=models.CharField(max_length=NAME_MAX_LENGTH),
+        db_persist=True,
+        null=True,
+        # Leave it out of dumps, loaddata would pass it to Member().
+        serialize=False,
+        verbose_name=_("Name"),
+    )
+    given_name = models.CharField(
+        max_length=100, verbose_name=_("Given name(s)"), null=True, blank=True
+    )
+    family_name = models.CharField(
+        max_length=100, verbose_name=_("Family name"), null=True, blank=True
+    )
+    organization_name = models.CharField(
+        max_length=100, verbose_name=_("Organization name"), null=True, blank=True
+    )
+    role_name = models.CharField(
+        max_length=100, verbose_name=_("Role name"), null=True, blank=True
+    )
+    # The name as entered before the name fields existed. Only used until the
+    # name of a member is converted; new members never get one.
+    legacy_name = models.CharField(
+        max_length=100, verbose_name=_("Previous name"), null=True, blank=True
     )
     direct_address_name = models.CharField(
         max_length=100, verbose_name=_("Name for direct address"), null=True, blank=True
@@ -223,6 +330,205 @@ class Member(Auditable, models.Model, LogTargetMixin):
 
     class Meta:
         ordering = ("direct_address_name", "name")
+
+    def __init__(self, *args, **kwargs):
+        # Django would accept a value for the generated name and silently drop
+        # it on save. Loading from the database passes positional arguments.
+        if "name" in kwargs:
+            raise TypeError(
+                "Member.name is computed from given_name, family_name, "
+                "organization_name or role_name and cannot be set."
+            )
+        super().__init__(*args, **kwargs)
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and "name" in update_fields:
+            raise ValueError(
+                "Member.name is computed from given_name, family_name, "
+                "organization_name or role_name and cannot be saved."
+            )
+        adding = self._state.adding
+        super().save(*args, **kwargs)
+        # After an UPDATE, Django 5.2 keeps the old value of a generated field.
+        # Dropping it lets the next access load the current one, so saving
+        # itself needs no extra query. An INSERT returns the value directly.
+        if not adding and (
+            update_fields is None or NAME_INPUT_FIELDS.intersection(update_fields)
+        ):
+            self.__dict__.pop("name", None)
+
+    @staticmethod
+    def compose_name(contact_type, parts, legacy_name=None):
+        """The name ``member_name_expression()`` computes for these values,
+        for members that are not saved yet. ``parts`` maps name fields to
+        their values; missing fields count as empty."""
+
+        def part(field_name):
+            return (parts.get(field_name) or "").strip(" ") or None
+
+        if contact_type == MemberContactTypes.PERSON:
+            name = (
+                f"{part('given_name') or ''} {part('family_name') or ''}".strip(" ")
+                or None
+            )
+        elif contact_type in NAME_FIELDS:
+            name = part(NAME_FIELDS[contact_type][0])
+        else:
+            name = None
+        return legacy_name if name is None else name
+
+    @property
+    def composed_name(self):
+        """The name of this member from its current, possibly unsaved, values."""
+        return self.compose_name(
+            self.member_contact_type,
+            {field: getattr(self, field) for field in NAME_PART_FIELDS},
+            self.legacy_name,
+        )
+
+    @property
+    def has_legacy_name(self):
+        """Whether the name of this member still comes from the time before
+        the name fields existed. A previous name of spaces only counts as
+        empty."""
+        return bool((self.legacy_name or "").strip(" "))
+
+    def name_changes(
+        self, submitted, contact_type=None, *, allow_rename=False, allow_clear=False
+    ):
+        """Check submitted name fields and return the resulting changes as
+        ``{field: value}``, without changing anything.
+
+        ``submitted`` holds only the name fields that were actually submitted;
+        a missing field stays as it is, a submitted empty one is cleared.
+        ``contact_type`` is the submitted contact type, if any. The changes
+        can contain the name fields, ``legacy_name`` and
+        ``member_contact_type``; the caller applies all of them in one save.
+
+        A previous name is replaced only by an identical name, unless
+        ``allow_rename`` is set (confirmed office preview). An existing name
+        is removed only with ``allow_clear`` (office data form) and never by
+        a change of the contact type. Raises ``ValidationError`` keyed by
+        field.
+        """
+        target_type = contact_type or self.member_contact_type
+        if target_type not in NAME_FIELDS:
+            raise ValidationError(
+                {
+                    "member_contact_type": ValidationError(
+                        _("Unknown contact type."), code="unknown_contact_type"
+                    )
+                }
+            )
+        own_fields = NAME_FIELDS[target_type]
+        stored = {field: getattr(self, field) for field in NAME_PART_FIELDS}
+        values = {
+            field: _clean_name_part(value)
+            for field, value in submitted.items()
+            if field in NAME_PART_FIELDS
+        }
+        errors = {
+            field: ValidationError(
+                _("This field does not belong to the selected contact type."),
+                code="contradiction",
+            )
+            for field, value in values.items()
+            if field not in own_fields and value is not None and value != stored[field]
+        }
+        if errors:
+            raise ValidationError(errors)
+
+        resulting = {field: values.get(field, stored[field]) for field in own_fields}
+        new_name = self.compose_name(target_type, resulting)
+        adding = self.pk is None
+        type_changed = not adding and target_type != self.member_contact_type
+        changes = {}
+
+        if self.has_legacy_name:
+            if all(values.get(field) is None for field in own_fields):
+                # Nothing to take over: the previous name stays in use.
+                new_name = None
+            else:
+                missing = [field for field in own_fields if field not in values]
+                if missing:
+                    raise ValidationError(
+                        {
+                            field: ValidationError(
+                                _(
+                                    "To replace the previous name, submit this "
+                                    "field as well (it may be empty)."
+                                ),
+                                code="incomplete",
+                            )
+                            for field in missing
+                        }
+                    )
+                if not allow_rename and new_name != self.legacy_name.strip(" "):
+                    raise ValidationError(
+                        {
+                            own_fields[0]: ValidationError(
+                                _(
+                                    "The new name differs from the previous name. "
+                                    "A different name can only be taken over in "
+                                    "the office, after checking the preview."
+                                ),
+                                code="differs",
+                            )
+                        }
+                    )
+                changes.update(
+                    _name_part_changes(stored, resulting, own_fields, clear_others=True)
+                )
+                changes["legacy_name"] = None
+        else:
+            current_name = self.compose_name(self.member_contact_type, stored)
+            if not adding and current_name is not None and new_name is None:
+                if type_changed:
+                    raise ValidationError(
+                        {
+                            own_fields[0]: ValidationError(
+                                _(
+                                    "Changing the contact type would remove the "
+                                    "name. Enter the name for the new contact type."
+                                ),
+                                code="type_change_removes_name",
+                            )
+                        }
+                    )
+                if not allow_clear:
+                    raise ValidationError(
+                        {
+                            own_fields[0]: ValidationError(
+                                _("The name cannot be removed here."),
+                                code="clear_not_allowed",
+                            )
+                        }
+                    )
+            changes.update(
+                _name_part_changes(
+                    stored, resulting, own_fields, clear_others=adding or type_changed
+                )
+            )
+            if new_name is not None and self.legacy_name is not None:
+                changes["legacy_name"] = None
+
+        if new_name is not None and len(new_name) > NAME_MAX_LENGTH:
+            raise ValidationError(
+                {
+                    own_fields[-1]: ValidationError(
+                        _(
+                            "The full name can have at most %(max)d characters, "
+                            "including the space between the parts."
+                        ),
+                        code="too_long",
+                        params={"max": NAME_MAX_LENGTH},
+                    )
+                }
+            )
+        if type_changed:
+            changes["member_contact_type"] = target_type
+        return changes
 
     @classproperty
     def profile_classes(cls) -> list:
@@ -310,7 +616,7 @@ class Member(Auditable, models.Model, LogTargetMixin):
             editable_fields = set(getattr(model, "member_editable_fields", ()) or ())
             for field in model._meta.fields:
                 if field.name in ("id", "member") or (
-                    model is Member and field.name == "membership_type"
+                    model is Member and field.name in ("membership_type", "legacy_name")
                 ):
                     continue
 
@@ -337,8 +643,8 @@ class Member(Auditable, models.Model, LogTargetMixin):
                         f_path,
                         addition=f_addition,
                         registration_form=form_config.get(f_id, None),
-                        computed=False,
-                        read_only=False,
+                        computed=field.generated,
+                        read_only=field.generated,
                         editable_by_member=field.name in editable_fields,
                     )
                 )
@@ -722,7 +1028,9 @@ class Member(Auditable, models.Model, LogTargetMixin):
                 self.save()
 
     def __str__(self):
-        return "Member {self.number} ({self.name})".format(self=self)
+        # The generated name cannot be read before the first save.
+        name = self.composed_name if self.pk is None else self.name
+        return f"Member {self.number} ({name})"
 
     def get_absolute_url(self):
         return reverse("office:members.data", kwargs={"pk": self.pk})

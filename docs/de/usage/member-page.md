@@ -45,7 +45,9 @@ Vorschlag, den ein Office-Benutzer im Reiter „Daten“ der Mitgliedsansicht
 prüft und annimmt oder ablehnt (siehe
 [Änderungsvorschläge prüfen](members.md#mitgliedsdaten-andern)). Ein
 Mitglied sieht auf seiner Seite, welche Vorschläge noch offen sind, inklusive
-des aktuell gespeicherten Werts zum Vergleich.
+des aktuell gespeicherten Werts zum Vergleich. Ein vorgeschlagener Name ist
+freier Text: Der Office-Benutzer trägt ihn von Hand in die Namensfelder ein und
+markiert den Vorschlag dann als erledigt.
 
 ## Datenschutzeinstellungen
 

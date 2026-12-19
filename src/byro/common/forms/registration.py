@@ -9,7 +9,7 @@ from django.utils.translation import gettext_lazy as _
 
 from byro.common.models import Configuration
 from byro.mails.registration import PGP_REGISTRATION_FIELD, build_pgp_fingerprint_field
-from byro.members.models import Member, Membership
+from byro.members.models import NAME_PART_FIELDS, Member, Membership
 
 
 class DefaultDates:
@@ -50,7 +50,8 @@ SPECIAL_ORDER = [
     "membership__amount",
 ]
 # Fields offered in the registration form as long as nothing has been configured.
-DEFAULT_FIELDS = list(SPECIAL_ORDER)
+# The contact type decides which name fields are asked for.
+DEFAULT_FIELDS = SPECIAL_ORDER[:1] + ["member__member_contact_type"] + SPECIAL_ORDER[1:]
 
 
 def get_field_key(model, field):
@@ -218,10 +219,17 @@ class RegistrationConfigForm(forms.Form):
     def get_form_fields():
         for model in [Member, Membership] + Member.profile_classes:
             for field in model._meta.fields:
+                # The name fields are offered as one group, "member__name".
                 if field.name in ("id", "member") or (
                     model is Member
                     and field.name
-                    in ["membership_type", "direct_address_name", "order_name"]
+                    in [
+                        "membership_type",
+                        "direct_address_name",
+                        "order_name",
+                        "legacy_name",
+                        *NAME_PART_FIELDS,
+                    ]
                 ):
                     continue
                 yield (model, field)

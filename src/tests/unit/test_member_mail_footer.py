@@ -254,8 +254,8 @@ def test_every_member_gets_their_own_member_page_url(
     member_page_url_footer, mailoutbox, to_type
 ):
     family = [
-        Member.objects.create(email="family@example.org", number="10", name="A"),
-        Member.objects.create(email="family@example.org", number="11", name="B"),
+        Member.objects.create(email="family@example.org", number="10", family_name="A"),
+        Member.objects.create(email="family@example.org", number="11", family_name="B"),
     ]
     mail = EMail.objects.create(to_type=to_type, subject="Test", text="Text")
     if to_type == RecipientType.MEMBER:

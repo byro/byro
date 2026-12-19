@@ -37,9 +37,9 @@ def test_with_balance_matches_balance_property(member, book_member_fee):
     # Neither a future payment nor a booking on another account counts.
     book_member_fee(member, 100, value_datetime=now() + timedelta(days=10))
     book_member_fee(member, 50, account=SpecialAccounts.bank)
-    creditor = Member.objects.create(name="Credit Or")
+    creditor = Member.objects.create(given_name="Credit", family_name="Or")
     book_member_fee(creditor, 12, value_datetime=yesterday)
-    without_bookings = Member.objects.create(name="No Bookings")
+    without_bookings = Member.objects.create(given_name="No", family_name="Bookings")
 
     balances = {m.pk: m.current_balance for m in Member.objects.all().with_balance()}
 

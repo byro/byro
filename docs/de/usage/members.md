@@ -20,7 +20,8 @@ Zahlungsintervalle stehen auf einer eigenen Seite:
 * **Suche** durchsucht Name, Spitzname (aus dem Profil-Plugin) und die
   Mitgliedsnummer.
 * **Filter**: Aktiv (Standard), Inaktiv, Negativer Saldo, Ausstehende
-  Änderungsvorschläge, Alle. „Aktiv“ bedeutet: mindestens eine Mitgliedschaft
+  Änderungsvorschläge, Noch nicht umgestellte Namen (siehe
+  [Namen umstellen](#namen-umstellen)), Alle. „Aktiv“ bedeutet: mindestens eine Mitgliedschaft
   mit Beginn in der Vergangenheit und ohne Ende oder einem Ende in der
   Zukunft – das ist eine berechnete Eigenschaft, kein eigenes Feld, das du
   manuell setzt.
@@ -45,6 +46,17 @@ und optional der PGP-Fingerabdruck, in der dort festgelegten Reihenfolge.
 Pflichtfelder aus dieser Konfiguration lassen sich nicht überspringen; die
 Mitgliedsnummer wird mit dem nächsten freien numerischen Wert vorbelegt, du
 kannst sie aber durch einen beliebigen Text ersetzen.
+
+Die Gruppe „Name“ fragt die Namensfelder des Kontakttyps ab: Vorname(n) und
+Familienname bei einer Person (eines der beiden genügt, etwa bei einem
+einteiligen Namen), den Namen der Organisation bei einer Organisation, die
+Bezeichnung der Rolle bei einer Rolle. Ist der Kontakttyp Teil des
+Formulars, zeigt die Seite nur die Felder des gewählten Typs; ohne
+JavaScript zeigt sie alle vier, und byro lehnt Werte ab, die nicht zum
+gewählten Typ gehören. Ist der Kontakttyp nicht Teil des Formulars, werden
+neue Mitglieder als Personen angelegt. Der vollständige Name darf
+einschließlich des Leerzeichens zwischen Vor- und Familienname höchstens
+100 Zeichen lang sein; byro kürzt ihn nie.
 
 Beim Speichern:
 
@@ -87,12 +99,51 @@ Im Reiter „Daten“ ist jeder Abschnitt (Kerndaten, jede einzelne
 Mitgliedschaft, neue Mitgliedschaft, jedes Profil-Plugin) ein eigenes
 Formular; nur geänderte Formulare werden beim Speichern übernommen.
 
+**Namen:** Das Formular der Kerndaten zeigt die vier Namensfelder; nur die
+Felder des Kontakttyps bilden den Namen. Ein Wechsel des Kontakttyps braucht
+einen Namen für den neuen Typ, die Felder des bisherigen Typs werden dabei
+im selben Schritt geleert. Wer alle Namensfelder leert, ohne den Kontakttyp
+zu wechseln, entfernt den Namen – das geht nur hier, nicht über die API oder
+den CSV-Import. Hat sich der vollständige Name tatsächlich geändert und ist
+ein Sortiername oder ein Name für die direkte Ansprache eingetragen, bittet
+byro darum, beide zu prüfen; byro ändert sie nie selbst. Bei einem Mitglied,
+dessen Name noch nicht umgestellt ist, zeigt das Formular keine Namensfelder,
+sondern einen Hinweis mit der Schaltfläche „Namen umstellen“ (siehe unten).
+
 **Änderungsvorschläge prüfen:** Hat das Mitglied über die
 [Mitgliederseite](member-page.md) Änderungen an seinen eigenen Daten
 vorgeschlagen, erscheinen sie hier zur Annahme oder Ablehnung. Nichts wird
 automatisch übernommen. Ein angenommener PGP-Fingerabdruck-Vorschlag löst
 sofort einen Keyserver-Import aus; eine ungültige Fingerabdruck-Eingabe wird
-mit einer Fehlermeldung abgelehnt, statt übernommen zu werden.
+mit einer Fehlermeldung abgelehnt, statt übernommen zu werden. Ein
+vorgeschlagener Name ist freier Text und lässt sich nicht annehmen: Ändere
+die Namensfelder selbst und schließe den Vorschlag dann mit „Erledigt“.
+„Erledigt“ und „Ablehnen“ schließen einen Namensvorschlag nur, wenn er noch
+das enthält, was die Seite angezeigt hat; ihre Protokolleinträge enthalten
+den Namen nicht.
+
+### Namen umstellen
+
+Bevor es die getrennten Namensfelder gab, speicherte byro jeden Namen in
+einem einzigen Feld. Das Update behält jeden dieser Namen genau so bei, bei
+Personen, Organisationen und Rollen gleichermaßen, und byro zeigt ihn weiter
+an. Nichts wird automatisch aufgeteilt. Der Filter „Noch nicht umgestellte
+Namen“ der Mitgliederliste zeigt die Mitglieder, deren Name noch aus diesem
+Feld stammt.
+
+„Namen umstellen“ im Reiter „Daten“ zeigt den bisherigen Namen und fragt den
+Kontakttyp und dessen Namensfelder ab. „Vorschau anzeigen“ zeigt bisherigen
+und neuen Namen; gespeichert ist dann noch nichts. „Übernehmen“ speichert
+die Namensfelder und entfernt den bisherigen Namen in einem Schritt;
+„Abbrechen“ lässt alles, wie es war. Haben sich bisheriger Name oder
+Kontakttyp des Mitglieds seit der Vorschau geändert, wird nichts gespeichert
+und die Vorschau erscheint erneut.
+
+Über den [CSV-Import](#import) oder die [API](../development/api.md) wird
+ein bisheriger Name nur durch genau denselben Namen ersetzt (Leerzeichen am
+Anfang und Ende zählen nicht), und nur wenn alle Namensfelder des Kontakttyps
+angegeben sind; ein leerer Familienname gilt als angegeben. Eine abweichende
+Schreibweise braucht die Vorschau im Office.
 
 ### Ein-/Austritt
 
@@ -182,6 +233,26 @@ wird.
   sein).
 * Neue Mitglieder ohne Mitgliedschaftsspalten werden ohne Mitgliedschaft
   angelegt.
+* Die Namensspalten (Vorname(n), Familienname, Name der Organisation,
+  Bezeichnung der Rolle) und der Kontakttyp werden zeilenweise nach denselben
+  Regeln wie im Office übernommen. Eine Zeile ohne Namenswerte lässt den
+  Namen unverändert.
+* Die Spalte „Name“ wird aus den Namensfeldern berechnet. Sie darf
+  unverändert wieder importiert werden, etwa aus einem Export; jeder andere
+  Wert bricht den Import ab.
+* Ein Import entfernt nie einen vorhandenen Namen und wechselt den
+  Kontakttyp nie zu einem ohne Namen. Eine Datei, die vor der Umstellung
+  eines Namens exportiert wurde, lässt sich danach deshalb nicht mehr
+  importieren: Exportiere erneut.
+* Fehlermeldungen nennen Zeile (die Kopfzeile ist Zeile 1) und Spalte; vom
+  Import bleibt dann nichts übrig.
+
+Um Namen per CSV umzustellen, exportiere die Mitglieder mit dem Filter
+„Noch nicht umgestellte Namen“ und den Spalten für die interne Datenbank-ID,
+den Namen, den Kontakttyp und die Namensfelder, trage die Namensfelder ein
+und importiere die Datei. Lass die berechneten Spalten „Mitglied aktiv?“,
+„Kontostand“ und „Letzter Zeitpunkt einer Beitragstransaktion“ weg; sie sind
+nicht für den Import bestehender Mitglieder gedacht.
 
 ## Massenaktionen
 
@@ -209,6 +280,8 @@ wird.
 
 ## Referenz: Kontakttyp
 
-Jedes Mitglied hat einen Kontakttyp (Person, Organisation, Rolle) ohne
-weitere Auswirkung auf Formulare oder Berechtigungen – rein informativ, außer
-er ist über das Registrierungsformular sichtbar geschaltet.
+Jedes Mitglied hat einen Kontakttyp (Person, Organisation, Rolle). Er legt
+fest, welche Namensfelder den Namen bilden: Vorname(n) und Familienname bei
+einer Person, der Name der Organisation bei einer Organisation, die
+Bezeichnung der Rolle bei einer Rolle. Auf Berechtigungen wirkt er sich nicht
+aus.

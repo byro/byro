@@ -28,26 +28,52 @@
                     </thead>
                     <tbody>
                         {% for proposal in change_proposals %}
-                            <tr>
-                                <td>{{ proposal.label }}</td>
-                                <td>{{ proposal.current_value|default:"—" }}</td>
-                                <td><strong>{{ proposal.new_value|default:"—" }}</strong></td>
-                                <td class="text-right text-nowrap">
-                                    <form method="post" class="d-inline">
-                                        {% csrf_token %}
-                                        <button type="submit" name="accept_{{ proposal.pk }}" class="btn btn-sm btn-success">
-                                            <span class="fa fa-check"></span> {% trans "Accept" %}
-                                        </button>
-                                        <button type="submit" name="reject_{{ proposal.pk }}" class="btn btn-sm btn-outline-danger">
-                                            <span class="fa fa-times"></span> {% trans "Reject" %}
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
+                            {% with field=proposal.get_field %}
+                                <tr>
+                                    <td>
+                                        {{ proposal.label }}
+                                        {% if field.read_only %}
+                                            <br><small class="text-muted">{% trans "Change the name fields by hand, then mark the proposal as done." %}</small>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ proposal.current_value|default:"—" }}</td>
+                                    <td><strong>{{ proposal.new_value|default:"—" }}</strong></td>
+                                    <td class="text-right text-nowrap">
+                                        <form method="post" class="d-inline">
+                                            {% csrf_token %}
+                                            {% if field.read_only %}
+                                                <input type="hidden" name="value_{{ proposal.pk }}" value="{{ proposal.new_value|default:"" }}">
+                                                {% if member.has_legacy_name %}
+                                                    <a href="{% url "office:members.name" pk=member.pk %}" class="btn btn-sm btn-outline-secondary">{% trans "Convert name" %}</a>
+                                                {% endif %}
+                                                <button type="submit" name="done_{{ proposal.pk }}" class="btn btn-sm btn-success">
+                                                    <span class="fa fa-check"></span> {% trans "Done" %}
+                                                </button>
+                                            {% else %}
+                                                <button type="submit" name="accept_{{ proposal.pk }}" class="btn btn-sm btn-success">
+                                                    <span class="fa fa-check"></span> {% trans "Accept" %}
+                                                </button>
+                                            {% endif %}
+                                            <button type="submit" name="reject_{{ proposal.pk }}" class="btn btn-sm btn-outline-danger">
+                                                <span class="fa fa-times"></span> {% trans "Reject" %}
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endwith %}
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
+        </div>
+    {% endif %}
+
+    {% if member.has_legacy_name %}
+        <div class="alert alert-info">
+            {% blocktrans trimmed with name=member.legacy_name %}
+                The name “{{ name }}” dates from before the separate name fields and is not converted yet.
+            {% endblocktrans %}
+            <a href="{% url "office:members.name" pk=member.pk %}" class="btn btn-sm btn-primary ml-2">{% trans "Convert name" %}</a>
         </div>
     {% endif %}
 

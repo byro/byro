@@ -41,8 +41,12 @@ def member_page_url(member):
 def family(configuration):
     """Two members sharing one address."""
     return (
-        Member.objects.create(email=SHARED_ADDRESS, number="10", name="Member A"),
-        Member.objects.create(email=SHARED_ADDRESS, number="11", name="Member B"),
+        Member.objects.create(
+            email=SHARED_ADDRESS, number="10", given_name="Member", family_name="A"
+        ),
+        Member.objects.create(
+            email=SHARED_ADDRESS, number="11", given_name="Member", family_name="B"
+        ),
     )
 
 
@@ -185,7 +189,9 @@ def test_mail_to_all_members_retries_only_the_member_that_failed(family, mailout
 def test_mail_to_all_members_only_reaches_active_members_with_an_address(
     member, membership, inactive_member, configuration, send_task
 ):
-    without_address = Member.objects.create(number="20", name="No Address", email="")
+    without_address = Member.objects.create(
+        number="20", given_name="No", family_name="Address", email=""
+    )
     activate(without_address)
     # a second active membership must not lead to a second mail
     activate(member)
@@ -254,7 +260,9 @@ def test_specific_addresses_cc_bcc_reply_to_and_attachments_still_work(
 
 @pytest.mark.django_db
 def test_member_mail_without_an_address_is_not_sent(configuration, mailoutbox):
-    member = Member.objects.create(number="20", name="No Address", email="")
+    member = Member.objects.create(
+        number="20", given_name="No", family_name="Address", email=""
+    )
     mail = member_mail(member)
 
     with pytest.raises(SendMailException, match="no email address"):
@@ -309,7 +317,8 @@ def test_unknown_recipient_type_is_refused(member, membership, mailoutbox):
 def test_external_contact_can_be_a_member_recipient(configuration, send_task):
     contact = Member.all_objects.create(
         email="contact@example.org",
-        name="External Contact",
+        given_name="External",
+        family_name="Contact",
         membership_type=MemberTypes.EXTERNAL,
     )
     mail = member_mail(contact)
@@ -325,7 +334,8 @@ def test_set_member_recipients_replaces_all_members(family):
     member_a, member_b = family
     contact = Member.all_objects.create(
         email="contact@example.org",
-        name="External Contact",
+        given_name="External",
+        family_name="Contact",
         membership_type=MemberTypes.EXTERNAL,
     )
     mail = member_mail(member_a, contact)
@@ -594,7 +604,9 @@ def test_member_mail_changed_to_an_address_before_saving_drops_the_member(
 def test_member_mail_changed_to_all_members_before_saving_drops_the_member(
     mail_template, member, membership, configuration, send_task
 ):
-    other = Member.objects.create(email="other@example.org", number="2", name="Other")
+    other = Member.objects.create(
+        email="other@example.org", number="2", family_name="Other"
+    )
     mail = mail_template.to_mail(member=other, save=False)
     mail.to_type = RecipientType.ALL_MEMBERS
 
@@ -651,8 +663,12 @@ def test_members_cannot_be_replaced_after_a_delivery(family, mailoutbox):
 def test_retry_uses_the_current_address_and_keeps_the_delivered_one(
     configuration, mailoutbox
 ):
-    member_a = Member.objects.create(email="a-old@example.org", number="10", name="A")
-    member_b = Member.objects.create(email="b-old@example.org", number="11", name="B")
+    member_a = Member.objects.create(
+        email="a-old@example.org", number="10", family_name="A"
+    )
+    member_b = Member.objects.create(
+        email="b-old@example.org", number="11", family_name="B"
+    )
     mail = member_mail(member_a, member_b)
     assert mail.recipient_display == "A <a-old@example.org>, B <b-old@example.org>"
 
@@ -1111,8 +1127,12 @@ def test_recipient_change_waits_for_a_delivery_that_is_being_recorded(
     change the recipients. It still sees a mail without deliveries, so it has
     to wait for the lock on the mail, and is refused once the delivery is
     stored."""
-    member_a = Member.objects.create(email="a@example.org", number="10", name="A")
-    member_b = Member.objects.create(email="b@example.org", number="11", name="B")
+    member_a = Member.objects.create(
+        email="a@example.org", number="10", family_name="A"
+    )
+    member_b = Member.objects.create(
+        email="b@example.org", number="11", family_name="B"
+    )
     mail = member_mail(member_a)
     stale = EMail.objects.get(pk=mail.pk)
     reached = threading.Event()
@@ -1588,7 +1608,9 @@ def test_rebuilt_member_mail_cannot_add_a_member_to_a_delivered_mail(
     with fail_for(member_b), pytest.raises(SendMailException):
         mail.send()
     other = EMail.for_member(member_b, pk=mail.pk, subject="Changed", text="Text")
-    third = Member.objects.create(email="c@example.org", number="12", name="Member C")
+    third = Member.objects.create(
+        email="c@example.org", number="12", given_name="Member", family_name="C"
+    )
     another = EMail.for_member(third, pk=mail.pk, subject="Changed", text="Text")
 
     # B is a member of the mail already, C is not

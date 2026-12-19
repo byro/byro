@@ -170,7 +170,7 @@ def oidc_provider(settings, monkeypatch):
 @pytest.fixture
 def member():
     member = Member.objects.create(
-        email="joe@hacker.space", number="1", name="Jona Than"
+        email="joe@hacker.space", number="1", given_name="Jona", family_name="Than"
     )
     yield member
 
@@ -216,7 +216,9 @@ def membership(member):
 
 @pytest.fixture
 def inactive_member():
-    member = Member.objects.create(email="joe@ex-hacker.space", name="Inactive Joe")
+    member = Member.objects.create(
+        email="joe@ex-hacker.space", given_name="Inactive", family_name="Joe"
+    )
     today = now()
     begin = today.replace(day=1) - relativedelta(months=3)
     end = today.replace(day=1) - relativedelta(months=1, days=-1)

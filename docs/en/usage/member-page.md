@@ -43,7 +43,8 @@ that an Office user reviews and accepts or rejects in the "Data" tab of the
 member view (see
 [Reviewing change proposals](members.md#editing-member-data)). A member sees
 on their page which proposals are still pending, including the currently
-stored value for comparison.
+stored value for comparison. A proposed name is free text: the Office user
+enters it in the name fields by hand and then marks the proposal as done.
 
 ## Privacy settings
 

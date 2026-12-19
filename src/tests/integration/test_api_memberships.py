@@ -61,7 +61,9 @@ def test_detail_of_unknown_member_is_not_found(api, membership):
 def test_membership_of_another_member_is_not_found(api, membership):
     """The membership of a known member is not reachable through the URL of
     another member."""
-    other = Member.objects.create(email="other@example.org", name="Other Member")
+    other = Member.objects.create(
+        email="other@example.org", given_name="Other", family_name="Member"
+    )
     old_amount = membership.amount
     for method, payload in (
         ("get", None),

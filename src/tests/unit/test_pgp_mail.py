@@ -687,7 +687,8 @@ def test_create_member_form_imports_application_fingerprint(configuration):
 
     form = CreateMemberForm(
         data={
-            "member__name": "PGP Member",
+            "member__given_name": "PGP",
+            "member__family_name": "Member",
             "member__direct_address_name": "PGP",
             "member__order_name": "Member",
             "member__email": "pgp@example.org",
@@ -846,7 +847,10 @@ def test_missing_member_key_can_block_mail(member):
 @override_settings(BYRO_PGP_BACKEND=FAKE_BACKEND_PATH)
 def test_pgp_block_keeps_successful_recipients_for_retry(member, mailoutbox):
     blocked_member = Member.objects.create(
-        email="blocked@example.org", number="2", name="Blocked Member"
+        email="blocked@example.org",
+        number="2",
+        given_name="Blocked",
+        family_name="Member",
     )
     config = PGPConfiguration.get_solo()
     config.encryption_enabled = True
@@ -961,10 +965,10 @@ def test_valid_member_key_is_signed_before_encrypted(member, mailoutbox):
 @override_settings(BYRO_PGP_BACKEND=FAKE_BACKEND_PATH)
 def test_pgp_delivery_treats_to_cc_and_bcc_as_individual_recipients(member, mailoutbox):
     cc_member = Member.objects.create(
-        email="cc@example.org", number="2", name="CC Member"
+        email="cc@example.org", number="2", given_name="CC", family_name="Member"
     )
     bcc_member = Member.objects.create(
-        email="bcc@example.org", number="3", name="BCC Member"
+        email="bcc@example.org", number="3", given_name="BCC", family_name="Member"
     )
     config = PGPConfiguration.get_solo()
     config.encryption_enabled = True
@@ -1033,8 +1037,8 @@ def test_mail_send_task_does_not_find_a_member_key_by_address(member, mailoutbox
 def family_with_keys():
     """Two members sharing one address, each with an own PGP key."""
     members = (
-        Member.objects.create(email="family@example.org", number="10", name="A"),
-        Member.objects.create(email="family@example.org", number="11", name="B"),
+        Member.objects.create(email="family@example.org", number="10", family_name="A"),
+        Member.objects.create(email="family@example.org", number="11", family_name="B"),
     )
     for family_member in members:
         MemberPGPKey.objects.create(
@@ -1337,7 +1341,9 @@ def test_pgp_expiry_reminder_uses_an_edited_template(configuration, member):
 
 @pytest.mark.django_db
 def test_pgp_expiry_reminder_skips_members_without_address(configuration):
-    member = Member.objects.create(email="", number="3", name="No Address")
+    member = Member.objects.create(
+        email="", number="3", given_name="No", family_name="Address"
+    )
     key = expiring_key(member)
 
     send_pgp_expiry_reminders(sender="test")
@@ -1352,7 +1358,9 @@ def test_pgp_expiry_reminder_skips_members_without_address(configuration):
 def test_pgp_expiry_reminder_with_a_broken_template_reminds_nobody_and_goes_on(
     configuration, member
 ):
-    other = Member.objects.create(email="other@example.org", number="2", name="Other")
+    other = Member.objects.create(
+        email="other@example.org", number="2", family_name="Other"
+    )
     broken_key = expiring_key(member)
     other_key = expiring_key(other, fingerprint="1" * 40)
     template = configuration.pgp_expiry_reminder_template
@@ -1379,7 +1387,9 @@ def test_pgp_expiry_reminder_with_a_broken_template_reminds_nobody_and_goes_on(
 
 @pytest.mark.django_db
 def test_pgp_expiry_reminder_goes_on_after_a_key_that_failed(configuration, member):
-    other = Member.objects.create(email="other@example.org", number="2", name="Other")
+    other = Member.objects.create(
+        email="other@example.org", number="2", family_name="Other"
+    )
     keys = [expiring_key(member), expiring_key(other, fingerprint="1" * 40)]
     to_mail = MailTemplate.to_mail
     calls = []

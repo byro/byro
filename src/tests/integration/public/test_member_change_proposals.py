@@ -130,7 +130,7 @@ def test_office_accept_applies_change(
     member, membership, logged_in_client, configuration
 ):
     proposal = MemberChangeProposal.objects.create(
-        member=member, field_id="member__name", new_value="Accepted Name"
+        member=member, field_id="member__email", new_value="accepted@example.org"
     )
     response = logged_in_client.post(
         reverse("office:members.data", kwargs={"pk": member.pk}),
@@ -138,7 +138,7 @@ def test_office_accept_applies_change(
     )
     assert response.status_code == 302
     member.refresh_from_db()
-    assert member.name == "Accepted Name"
+    assert member.email == "accepted@example.org"
     assert member.change_proposals.count() == 0
 
 
@@ -199,7 +199,7 @@ def test_office_reject_discards_change(
     )
     logged_in_client.post(
         reverse("office:members.data", kwargs={"pk": member.pk}),
-        {f"reject_{proposal.pk}": "1"},
+        {f"reject_{proposal.pk}": "1", f"value_{proposal.pk}": "Rejected Name"},
     )
     member.refresh_from_db()
     assert member.name == "Jona Than"
