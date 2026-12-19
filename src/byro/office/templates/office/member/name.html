@@ -1,0 +1,42 @@
+{% extends "office/member/base.html" %}
+{% load bootstrap4 %}
+{% load i18n %}
+{% load static %}
+
+{% block title %}{{ block.super }} :: {% trans "Convert name" %}{% endblock %}
+
+{% block member_content %}
+    <div class="card member-form-card">
+        <div class="card-header">{% trans "Convert name" %}</div>
+        <div class="card-body">
+            <p>{% blocktrans trimmed %}
+                This name dates from before the separate name fields. Enter it in
+                the fields of the contact type. Nothing is saved before you confirm
+                the preview.
+            {% endblocktrans %}</p>
+            <dl class="row">
+                <dt class="col-md-3">{% trans "Previous name" %}</dt>
+                <dd class="col-md-9">{{ member.legacy_name }}</dd>
+                {% if preview %}
+                    <dt class="col-md-3">{% trans "New name" %}</dt>
+                    <dd class="col-md-9"><strong>{{ form.new_name }}</strong></dd>
+                    <dt class="col-md-3">{% trans "Contact type" %}</dt>
+                    <dd class="col-md-9">{{ form.cleaned_data.member_contact_type }}</dd>
+                {% endif %}
+            </dl>
+            <form method="post">
+                {% csrf_token %}
+                {% if preview %}
+                    {% for field in form %}{{ field.as_hidden }}{% endfor %}
+                    <button class="btn btn-success" type="submit" name="confirm" value="1">{% trans "Take over" %}</button>
+                    <button class="btn btn-outline-secondary" type="submit" name="edit" value="1">{% trans "Change" %}</button>
+                {% else %}
+                    {% bootstrap_form form layout="horizontal" %}
+                    <button class="btn btn-primary" type="submit" name="preview" value="1">{% trans "Show preview" %}</button>
+                {% endif %}
+                <a class="btn btn-link" href="{% url "office:members.data" pk=member.pk %}">{% trans "Cancel" %}</a>
+            </form>
+        </div>
+    </div>
+    <script type="text/javascript" src="{% static "office/registration.js" %}" data-field-prefix="id_"></script>
+{% endblock %}

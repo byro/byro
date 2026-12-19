@@ -21,7 +21,9 @@ def test_registration_settings_preselect_default_fields(
     content = response.content.decode()
 
     assert response.status_code == 200
-    assert 'name="membership__start__position" value="5"' in content
+    # number, contact type, name, address, e-mail come first
+    assert 'name="member__member_contact_type__position" value="2"' in content
+    assert 'name="membership__start__position" value="6"' in content
     assert 'name="membership__end__position"' in content
     assert 'name="membership__end__position" value=' not in content
     assert content.count('class="card fancy-entry my-2 mandatory-entry"') == 3

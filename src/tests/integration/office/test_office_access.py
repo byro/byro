@@ -118,7 +118,8 @@ def test_member_add(full_testdata, logged_in_client, user):
         reverse("office:members.add"),
         {
             "member__number": "23",
-            "member__name": "Torsten Est",
+            "member__given_name": "Torsten",
+            "member__family_name": "Est",
             "membership__start": str(now().date()),
             "membership__interval": "1",
             "membership__amount": "10",

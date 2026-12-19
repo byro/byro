@@ -123,8 +123,14 @@ plus the PGP fingerprint entry. For each field you can set:
   anyway (`NOT NULL` with no default) automatically show up as required and
   cannot be removed from the form.
 
+The name is a single entry, "Name"; in the form it asks for the name fields
+of the contact type (see [Creating a member](../usage/members.md#creating-a-member)).
+
 With no saved configuration, byro shows a sensible default (member number,
-name, address, e-mail, fee start, interval, amount).
+contact type, name, address, e-mail, fee start, interval, amount). The contact
+type can be removed like the other fields. A configuration saved without the
+contact type keeps its fields and positions; its form then creates persons
+only, so add the contact type to register organizations or roles.
 
 ## About byro
 

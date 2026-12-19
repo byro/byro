@@ -59,6 +59,13 @@ def reverse(historical_apps):
     return run
 
 
+def create_member(Member, **fields):
+    """Create a member with the current model and return it as an instance of
+    the historical ``Member``: the historical model still writes the old name
+    column, which the database computes now."""
+    return Member.objects.get(pk=CurrentMember.objects.create(**fields).pk)
+
+
 def old_mail(EMail, to, **kwargs):
     """A mail as the code before ``to_type`` stored it."""
     return EMail.objects.create(to=to, subject="Test", text="Text", **kwargs)
@@ -94,8 +101,8 @@ def cleanup_balances():
 def test_special_member_draft_becomes_a_member_mail(models, migrate):
     EMail, Member, MemberBalance = models
     # both members share one address, the primary key tells them apart
-    member_a = Member.objects.create(email="family@example.org", name="A")
-    member_b = Member.objects.create(email="family@example.org", name="B")
+    member_a = create_member(Member, email="family@example.org", family_name="A")
+    member_b = create_member(Member, email="family@example.org", family_name="B")
     mail_a = old_mail(EMail, f"special:member:{member_a.pk}")
     mail_b = old_mail(EMail, f"special:member:{member_b.pk}")
 
@@ -111,7 +118,7 @@ def test_special_member_draft_becomes_a_member_mail(models, migrate):
 )
 def test_special_member_draft_without_a_member_is_left_alone(models, migrate, to):
     EMail, Member, MemberBalance = models
-    Member.objects.create(email="member@example.org", name="A")
+    create_member(Member, email="member@example.org", family_name="A")
     mail = old_mail(EMail, to)
 
     migrate()
@@ -122,8 +129,8 @@ def test_special_member_draft_without_a_member_is_left_alone(models, migrate, to
 @pytest.mark.django_db
 def test_special_member_draft_with_traces_of_a_delivery_is_left_alone(models, migrate):
     EMail, Member, MemberBalance = models
-    member_a = Member.objects.create(email="a@example.org", name="A")
-    member_b = Member.objects.create(email="b@example.org", name="B")
+    member_a = create_member(Member, email="a@example.org", family_name="A")
+    member_b = create_member(Member, email="b@example.org", family_name="B")
     to = f"special:member:{member_b.pk}"
     # an address draft that reached A and was then changed to member B
     delivered = old_mail(EMail, to, delivered_to=["a@example.org"])
@@ -142,7 +149,7 @@ def test_special_member_draft_with_traces_of_a_delivery_is_left_alone(models, mi
 @pytest.mark.django_db
 def test_unsent_mail_to_all_members_becomes_a_recipient_type(models, migrate):
     EMail, Member, MemberBalance = models
-    Member.objects.create(email="family@example.org", name="A")
+    create_member(Member, email="family@example.org", family_name="A")
     draft = old_mail(EMail, "special:all")
 
     migrate()
@@ -154,8 +161,8 @@ def test_unsent_mail_to_all_members_becomes_a_recipient_type(models, migrate):
 @pytest.mark.django_db
 def test_sent_mail_to_all_members_becomes_a_recipient_type(models, migrate):
     EMail, Member, MemberBalance = models
-    member_a = Member.objects.create(email="family@example.org", name="A")
-    member_b = Member.objects.create(email="family@example.org", name="B")
+    member_a = create_member(Member, email="family@example.org", family_name="A")
+    member_b = create_member(Member, email="family@example.org", family_name="B")
     sent = old_mail(
         EMail,
         "special:all",
@@ -176,8 +183,8 @@ def test_sent_mail_to_all_members_becomes_a_recipient_type(models, migrate):
 @pytest.mark.django_db
 def test_partly_delivered_mail_to_all_members_is_left_for_review(models, migrate):
     EMail, Member, MemberBalance = models
-    member_a = Member.objects.create(email="family@example.org", name="A")
-    Member.objects.create(email="family@example.org", name="B")
+    member_a = create_member(Member, email="family@example.org", family_name="A")
+    create_member(Member, email="family@example.org", family_name="B")
     # the first member was reached, then the send failed
     unfinished = old_mail(EMail, "special:all", delivered_to=["family@example.org"])
     unfinished.members.add(member_a)
@@ -199,8 +206,8 @@ def test_members_of_a_mail_to_all_members_are_no_delivery_evidence(
     """A balance reminder for A is changed to "all members" before sending.
     A was never delivered to and must not be skipped after the migration."""
     EMail, Member, MemberBalance = models
-    member_a = Member.objects.create(email="a@example.org", name="A")
-    member_b = Member.objects.create(email="b@example.org", name="B")
+    member_a = create_member(Member, email="a@example.org", family_name="A")
+    member_b = create_member(Member, email="b@example.org", family_name="B")
     activate(member_a)
     activate(member_b)
     balance = MemberBalance.objects.create(
@@ -249,8 +256,8 @@ def test_review_of_a_migrated_draft_drops_its_stale_members(
     """The old balance reminder for A became a mail to all members before it
     was sent. A is not an active member anymore when it is reviewed."""
     EMail, Member, MemberBalance = models
-    member_a = Member.objects.create(email="a@example.org", name="A")
-    member_b = Member.objects.create(email="b@example.org", name="B")
+    member_a = create_member(Member, email="a@example.org", family_name="A")
+    member_b = create_member(Member, email="b@example.org", family_name="B")
     activate(member_b)
     balance = MemberBalance.objects.create(
         member=member_a, amount=-10, start=now(), end=now()
@@ -280,8 +287,8 @@ def test_partly_delivered_mail_to_all_members_can_only_be_copied(
     models, migrate, logged_in_client, configuration, mailoutbox
 ):
     EMail, Member, MemberBalance = models
-    member_a = Member.objects.create(email="family@example.org", name="A")
-    member_b = Member.objects.create(email="family@example.org", name="B")
+    member_a = create_member(Member, email="family@example.org", family_name="A")
+    member_b = create_member(Member, email="family@example.org", family_name="B")
     activate(member_a)
     activate(member_b)
     unfinished = old_mail(EMail, "special:all", delivered_to=["family@example.org"])
@@ -335,7 +342,7 @@ def test_partly_delivered_mail_to_all_members_can_only_be_copied(
 @pytest.mark.django_db
 def test_addresses_are_never_matched_to_members(models, migrate):
     EMail, Member, MemberBalance = models
-    member = Member.objects.create(email="member@example.org", name="A")
+    member = create_member(Member, email="member@example.org", family_name="A")
     draft = old_mail(EMail, "member@example.org")
     several = old_mail(EMail, "member@example.org, other@example.org")
     # sent before: the member was found by the address back then
@@ -357,8 +364,8 @@ def test_balance_reminder_draft_becomes_a_member_mail(
     models, migrate, cleanup_balances
 ):
     EMail, Member, MemberBalance = models
-    member_a = Member.objects.create(email="family@example.org", name="A")
-    member_b = Member.objects.create(email="family@example.org", name="B")
+    member_a = create_member(Member, email="family@example.org", family_name="A")
+    member_b = create_member(Member, email="family@example.org", family_name="B")
     mails = {}
     for member in (member_a, member_b):
         balance = MemberBalance.objects.create(
@@ -378,8 +385,8 @@ def test_changed_or_sent_balance_reminders_are_left_alone(
     models, migrate, cleanup_balances
 ):
     EMail, Member, MemberBalance = models
-    member = Member.objects.create(email="member@example.org", name="A")
-    other = Member.objects.create(email="member@example.org", name="B")
+    member = create_member(Member, email="member@example.org", family_name="A")
+    other = create_member(Member, email="member@example.org", family_name="B")
 
     def reminder(to, members, **kwargs):
         balance = MemberBalance.objects.create(
@@ -440,8 +447,8 @@ def sent_member_mail(EMail, deliveries):
 @pytest.mark.django_db
 def test_reverse_migration_restores_the_old_recipients(models, migrate, reverse):
     EMail, Member, MemberBalance = models
-    member_a = Member.objects.create(email="family@example.org", name="A")
-    member_b = Member.objects.create(email="family@example.org", name="B")
+    member_a = create_member(Member, email="family@example.org", family_name="A")
+    member_b = create_member(Member, email="family@example.org", family_name="B")
     special_all = old_mail(EMail, "special:all")
     special_member = old_mail(EMail, f"special:member:{member_a.pk}")
     address = old_mail(EMail, "one@example.org")
@@ -488,8 +495,8 @@ def test_migrating_backward_and_forward_again_keeps_the_recipients(
     models, migrate, reverse
 ):
     EMail, Member, MemberBalance = models
-    member_a = Member.objects.create(email="family@example.org", name="A")
-    member_b = Member.objects.create(email="family@example.org", name="B")
+    member_a = create_member(Member, email="family@example.org", family_name="A")
+    member_b = create_member(Member, email="family@example.org", family_name="B")
     draft_all = old_mail(EMail, "special:all")
     sent_all = old_mail(
         EMail, "special:all", sent=now(), delivered_to=["family@example.org"]
@@ -519,8 +526,8 @@ def test_migrating_backward_and_forward_again_keeps_the_recipients(
 
 
 def partly_delivered_shared_address(EMail, Member):
-    member_a = Member.objects.create(email="family@example.org", name="A")
-    member_b = Member.objects.create(email="family@example.org", name="B")
+    member_a = create_member(Member, email="family@example.org", family_name="A")
+    member_b = create_member(Member, email="family@example.org", family_name="B")
     mail = EMail.objects.create(
         to_type="member",
         subject="Test",
@@ -533,8 +540,8 @@ def partly_delivered_shared_address(EMail, Member):
 
 
 def partly_delivered_to_all(EMail, Member):
-    member_a = Member.objects.create(email="a@example.org", name="A")
-    Member.objects.create(email="b@example.org", name="B")
+    member_a = create_member(Member, email="a@example.org", family_name="A")
+    create_member(Member, email="b@example.org", family_name="B")
     mail = EMail.objects.create(
         to_type="all",
         subject="Test",
@@ -548,8 +555,8 @@ def partly_delivered_to_all(EMail, Member):
 
 def partly_delivered_changed_address(EMail, Member):
     # delivered to A at the old address, B is still missing
-    member_a = Member.objects.create(email="a-new@example.org", name="A")
-    member_b = Member.objects.create(email="b@example.org", name="B")
+    member_a = create_member(Member, email="a-new@example.org", family_name="A")
+    member_b = create_member(Member, email="b@example.org", family_name="B")
     mail = EMail.objects.create(
         to_type="member",
         subject="Test",
@@ -564,8 +571,8 @@ def partly_delivered_changed_address(EMail, Member):
 def several_members(EMail, Member):
     mail = EMail.objects.create(to_type="member", subject="Test", text="Text")
     mail.members.add(
-        Member.objects.create(email="a@example.org", name="A"),
-        Member.objects.create(email="b@example.org", name="B"),
+        create_member(Member, email="a@example.org", family_name="A"),
+        create_member(Member, email="b@example.org", family_name="B"),
     )
     return mail
 
@@ -578,7 +585,7 @@ def sent_without_recorded_address(EMail, Member):
     mail = EMail.objects.create(
         to_type="member", subject="Test", text="Text", sent=now()
     )
-    mail.members.add(Member.objects.create(email="a@example.org", name="A"))
+    mail.members.add(create_member(Member, email="a@example.org", family_name="A"))
     return mail
 
 
@@ -606,7 +613,9 @@ def test_reverse_migration_refuses_what_the_old_schema_cannot_represent(
     # these could be converted, and come before and after the mail that cannot
     first = EMail.objects.create(to_type="all", subject="Test", text="Text")
     mail = create_mail(EMail, Member)
-    recipient = Member.objects.create(email="member@example.org", name="Recipient")
+    recipient = create_member(
+        Member, email="member@example.org", family_name="Recipient"
+    )
     last = EMail.objects.create(to_type="member", subject="Test", text="Text")
     last.members.add(recipient)
     before = list(EMail.objects.order_by("pk").values())
@@ -660,8 +669,8 @@ def send_failing_for(failing_member, mail):
 
 @pytest.mark.django_db(transaction=True)
 def test_real_migration_backward_and_forward(migrate_schema, configuration, mailoutbox):
-    member_a = CurrentMember.objects.create(email="a@example.org", name="A")
-    member_b = CurrentMember.objects.create(email="b-old@example.org", name="B")
+    member_a = CurrentMember.objects.create(email="a@example.org", family_name="A")
+    member_b = CurrentMember.objects.create(email="b-old@example.org", family_name="B")
     activate(member_a)
     activate(member_b)
     draft_all = CurrentEMail.objects.create(
@@ -733,9 +742,10 @@ def test_real_migration_backward_refuses_a_partly_delivered_member_mail(
 ):
     """A was reached, B was not. The old schema would record this as one
     delivered address and skip B as well when the mail is sent again."""
-    member_a = CurrentMember.objects.create(email="family@example.org", name="A")
+    member_a = CurrentMember.objects.create(email="family@example.org", family_name="A")
     member_b = CurrentMember.objects.create(
-        email="family@example.org" if shared_address else "b@example.org", name="B"
+        email="family@example.org" if shared_address else "b@example.org",
+        family_name="B",
     )
     mail = CurrentEMail.for_member(member_a, subject="Test", text="Text")
     mail.save()
@@ -777,8 +787,8 @@ def test_real_migration_backward_refuses_a_partly_delivered_member_mail(
 def test_real_migration_backward_refuses_a_partly_delivered_mail_to_all_members(
     migrate_schema, configuration, mailoutbox
 ):
-    member_a = CurrentMember.objects.create(email="a@example.org", name="A")
-    member_b = CurrentMember.objects.create(email="b@example.org", name="B")
+    member_a = CurrentMember.objects.create(email="a@example.org", family_name="A")
+    member_b = CurrentMember.objects.create(email="b@example.org", family_name="B")
     activate(member_a)
     activate(member_b)
     mail = CurrentEMail.objects.create(

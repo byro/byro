@@ -67,6 +67,40 @@ gehört, ist über die URL eines Mitglieds nicht erreichbar. Das Mitglied wird
 nach den Authentifizierungs- und Berechtigungsprüfungen nachgeschlagen, damit
 `401` und `403` nicht verraten, ob ein Mitglied existiert.
 
+## Namen von Mitgliedern
+
+`name` ist schreibgeschützt. byro berechnet den Wert aus den Namensfeldern
+des `member_contact_type` des Mitglieds: `given_name` und `family_name` bei
+`person`, `organization_name` bei `organization`, `role_name` bei `role`.
+Bei einem noch nicht umgestellten Namen (siehe
+[Namen umstellen](../usage/members.md#namen-umstellen)) liefert `name` den
+bisherigen Namen; dieser selbst ist nicht Teil der API.
+
+Namen schreiben:
+
+* Schreibe die Namensfelder. Nur die Felder im Request ändern sich: Ein
+  fehlendes Feld bleibt, wie es ist, ein Feld mit `null` oder `""` wird
+  geleert.
+* `name` darf unverändert zurückgeschickt werden, etwa nach einem GET; jeder
+  andere Wert wird mit `400` beantwortet. **Das ist ein Breaking Change:
+  Früher ließ sich `name` schreiben.** Ein Request, der `legacy_name`
+  enthält, wird immer mit `400` beantwortet.
+* Werte für Namensfelder eines anderen Kontakttyps werden mit `400`
+  beantwortet, außer es sind die gespeicherten Werte; diese werden beim
+  Wechsel des Kontakttyps geleert.
+* Ein Wechsel des Kontakttyps braucht einen Namen für den neuen Typ, und die
+  API kann einen Namen nicht vollständig entfernen; beides wird mit `400`
+  beantwortet.
+* Bei einem noch nicht umgestellten Namen: Sobald ein Namensfeld des
+  Kontakttyps einen Wert hat, müssen alle Namensfelder des Typs mitgeschickt
+  werden (ein leerer Wert zählt), und der entstehende Name muss genau dem
+  bisherigen entsprechen (Leerzeichen am Anfang und Ende zählen nicht).
+  Andernfalls lautet die Antwort `400`, und der Name muss im Office
+  umgestellt werden.
+* Der vollständige Name darf höchstens 100 Zeichen lang sein.
+
+Fehlerantworten nennen das Feld, zum Beispiel `{"family_name": ["..."]}`.
+
 ## Filtern und Suchen
 
 `/api/v1/members/` unterstützt Query-Parameter: `email` (exakt, ohne

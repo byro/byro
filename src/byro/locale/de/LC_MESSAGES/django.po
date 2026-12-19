@@ -3734,3 +3734,172 @@ msgstr "Pflichtfeld"
 #: byro/office/templates/office/settings/registration_form.html:148
 msgid "This field cannot be removed from the registration form."
 msgstr "Dieses Feld kann nicht aus dem Beitrittsformular entfernt werden."
+
+#: byro/members/models.py
+msgid "Given name(s)"
+msgstr "Vorname(n)"
+
+#: byro/members/models.py
+msgid "Family name"
+msgstr "Familienname"
+
+#: byro/members/models.py
+msgid "Organization name"
+msgstr "Name der Organisation"
+
+#: byro/members/models.py
+msgid "Role name"
+msgstr "Bezeichnung der Rolle"
+
+#: byro/members/models.py byro/office/templates/office/member/name.html
+msgid "Previous name"
+msgstr "Bisheriger Name"
+
+#: byro/members/models.py
+msgid "Unknown contact type."
+msgstr "Unbekannter Kontakttyp."
+
+#: byro/members/models.py
+msgid "This field does not belong to the selected contact type."
+msgstr "Dieses Feld gehört nicht zum gewählten Kontakttyp."
+
+#: byro/members/models.py
+msgid "To replace the previous name, submit this field as well (it may be empty)."
+msgstr ""
+"Um den bisherigen Namen zu ersetzen, sende auch dieses Feld mit (es darf leer "
+"sein)."
+
+#: byro/members/models.py
+msgid ""
+"The new name differs from the previous name. A different name can only be "
+"taken over in the office, after checking the preview."
+msgstr ""
+"Der neue Name weicht vom bisherigen Namen ab. Einen abweichenden Namen kannst "
+"du nur im Office nach Prüfung der Vorschau übernehmen."
+
+#: byro/members/models.py
+msgid ""
+"Changing the contact type would remove the name. Enter the name for the new "
+"contact type."
+msgstr ""
+"Der Wechsel des Kontakttyps würde den Namen entfernen. Gib den Namen für den "
+"neuen Kontakttyp ein."
+
+#: byro/members/models.py
+msgid "The name cannot be removed here."
+msgstr "Der Name kann hier nicht entfernt werden."
+
+#: byro/members/models.py
+#, python-format
+msgid ""
+"The full name can have at most %(max)d characters, including the space "
+"between the parts."
+msgstr ""
+"Der vollständige Name darf höchstens %(max)d Zeichen lang sein, einschließlich "
+"des Leerzeichens zwischen den Bestandteilen."
+
+#: byro/members/forms.py
+msgid "Enter the name for the selected contact type."
+msgstr "Gib den Namen für den gewählten Kontakttyp ein."
+
+#: byro/office/views/members.py byro/office/templates/office/member/list.html
+msgid "Members whose name is not converted yet"
+msgstr "Mitglieder mit noch nicht umgestelltem Namen"
+
+#: byro/office/views/members.py
+msgid "Row {row}, column \"{column}\": {message}"
+msgstr "Zeile {row}, Spalte „{column}“: {message}"
+
+#: byro/office/views/members.py
+msgid ""
+"The name is computed from the name fields and cannot be changed in this "
+"column."
+msgstr ""
+"Der Name wird aus den Namensfeldern berechnet und kann in dieser Spalte nicht "
+"geändert werden."
+
+#: byro/office/views/members.py
+msgid "The proposal was changed in the meantime. Please check it again."
+msgstr ""
+"Der Vorschlag wurde inzwischen geändert. Bitte prüfe ihn noch einmal."
+
+#: byro/office/views/members.py
+msgid "The proposal was marked as done."
+msgstr "Der Vorschlag wurde als erledigt markiert."
+
+#: byro/office/views/members.py
+msgid ""
+"This proposal cannot be applied automatically. Change the name fields by hand "
+"and then mark the proposal as done."
+msgstr ""
+"Dieser Vorschlag kann nicht automatisch übernommen werden. Ändere die "
+"Namensfelder von Hand und markiere den Vorschlag dann als erledigt."
+
+#: byro/office/views/members.py
+msgid ""
+"The name has changed. Please check the sort name and the name for direct "
+"address."
+msgstr ""
+"Der Name hat sich geändert. Bitte prüfe den Namen für die Sortierung und den "
+"Namen für die direkte Ansprache."
+
+#: byro/office/views/members.py
+msgid "The name of this member is already converted."
+msgstr "Der Name dieses Mitglieds ist bereits umgestellt."
+
+#: byro/office/views/members.py
+msgid "The member was changed in the meantime. Please check the preview again."
+msgstr ""
+"Das Mitglied wurde inzwischen geändert. Bitte prüfe die Vorschau noch einmal."
+
+#: byro/office/views/members.py
+msgid "The name was converted."
+msgstr "Der Name wurde umgestellt."
+
+#: byro/office/templates/office/member/data.html
+msgid "Change the name fields by hand, then mark the proposal as done."
+msgstr ""
+"Ändere die Namensfelder von Hand und markiere den Vorschlag dann als erledigt."
+
+#: byro/office/templates/office/member/data.html
+#: byro/office/templates/office/member/name.html
+msgid "Convert name"
+msgstr "Namen umstellen"
+
+#: byro/office/templates/office/member/data.html
+msgid "Done"
+msgstr "Erledigt"
+
+#: byro/office/templates/office/member/data.html
+#, python-format
+msgid ""
+"The name “%(name)s” dates from before the separate name fields and is not "
+"converted yet."
+msgstr ""
+"Der Name „%(name)s“ stammt aus der Zeit vor den getrennten Namensfeldern und "
+"ist noch nicht umgestellt."
+
+#: byro/office/templates/office/member/name.html
+msgid ""
+"This name dates from before the separate name fields. Enter it in the fields "
+"of the contact type. Nothing is saved before you confirm the preview."
+msgstr ""
+"Dieser Name stammt aus der Zeit vor den getrennten Namensfeldern. Trage ihn "
+"in die Felder des Kontakttyps ein. Gespeichert wird erst, wenn du die "
+"Vorschau bestätigst."
+
+#: byro/office/templates/office/member/name.html
+msgid "New name"
+msgstr "Neuer Name"
+
+#: byro/office/templates/office/member/name.html
+msgid "Take over"
+msgstr "Übernehmen"
+
+#: byro/office/templates/office/member/name.html
+msgid "Change"
+msgstr "Ändern"
+
+#: byro/office/templates/office/member/name.html
+msgid "Show preview"
+msgstr "Vorschau anzeigen"

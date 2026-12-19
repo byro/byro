@@ -79,10 +79,18 @@ def test_all_members_list(member, membership, inactive_member, logged_in_client)
 @pytest.fixture
 def sortable_members(book_member_fee):
     """Four members whose orders by number, name and balance all differ."""
-    anna = Member.objects.create(number="10", name="Anna Zeller", order_name="Zeller")
-    bob = Member.objects.create(number="2", name="Bob Adams", order_name="Adams")
-    carla = Member.objects.create(number=None, name="Carla Mayer", order_name="")
-    dora = Member.objects.create(number="1", name="Dora Berg", order_name=None)
+    anna = Member.objects.create(
+        number="10", given_name="Anna", family_name="Zeller", order_name="Zeller"
+    )
+    bob = Member.objects.create(
+        number="2", given_name="Bob", family_name="Adams", order_name="Adams"
+    )
+    carla = Member.objects.create(
+        number=None, given_name="Carla", family_name="Mayer", order_name=""
+    )
+    dora = Member.objects.create(
+        number="1", given_name="Dora", family_name="Berg", order_name=None
+    )
     book_member_fee(anna, 50, debit=True)
     book_member_fee(carla, 20)
     book_member_fee(dora, 5, debit=True)
@@ -121,9 +129,11 @@ def test_members_list_sorting(sortable_members, logged_in_client, sort, expected
 
 @pytest.mark.django_db
 def test_members_list_sorts_names_ignoring_case(logged_in_client):
-    Member.objects.create(name="Wim Zander", order_name="Zander")
-    Member.objects.create(name="Eva van Dijk", order_name="van Dijk")
-    Member.objects.create(name="Udo Abel", order_name="Abel")
+    Member.objects.create(given_name="Wim", family_name="Zander", order_name="Zander")
+    Member.objects.create(
+        given_name="Eva", family_name="van Dijk", order_name="van Dijk"
+    )
+    Member.objects.create(given_name="Udo", family_name="Abel", order_name="Abel")
     assert member_list_names(logged_in_client, {"filter": "all", "sort": "name"}) == [
         "Udo Abel",
         "Eva van Dijk",
@@ -133,8 +143,8 @@ def test_members_list_sorts_names_ignoring_case(logged_in_client):
 
 @pytest.mark.django_db
 def test_members_list_sorts_empty_names_last(logged_in_client):
-    Member.objects.create(name="", number="1")
-    Member.objects.create(name="Anna", number="2")
+    Member.objects.create(family_name="", number="1")
+    Member.objects.create(family_name="Anna", number="2")
     for sort in ("name", "-name"):
         response = logged_in_client.get(
             reverse("office:members.list"), query_params={"filter": "all", "sort": sort}
@@ -144,9 +154,9 @@ def test_members_list_sorts_empty_names_last(logged_in_client):
 
 @pytest.mark.django_db
 def test_members_list_sorts_empty_numbers_last(logged_in_client):
-    Member.objects.create(number="", name="Empty")
-    Member.objects.create(number="3", name="Three")
-    Member.objects.create(number=None, name="Missing")
+    Member.objects.create(number="", family_name="Empty")
+    Member.objects.create(number="3", family_name="Three")
+    Member.objects.create(number=None, family_name="Missing")
     for sort in ("number", "-number"):
         assert member_list_names(logged_in_client, {"filter": "all", "sort": sort}) == [
             "Three",
@@ -212,11 +222,13 @@ def test_members_list_sort_links_keep_filter_and_search(
 def test_members_list_shows_balances_with_two_decimal_places(
     logged_in_client, book_member_fee
 ):
-    book_member_fee(Member.objects.create(name="Pays Cents"), Decimal("12.50"))
-    owes = Member.objects.create(name="Owes Money")
+    book_member_fee(
+        Member.objects.create(given_name="Pays", family_name="Cents"), Decimal("12.50")
+    )
+    owes = Member.objects.create(given_name="Owes", family_name="Money")
     book_member_fee(owes, 30)
     book_member_fee(owes, 35, debit=True)
-    Member.objects.create(name="No Bookings")
+    Member.objects.create(given_name="No", family_name="Bookings")
 
     response = logged_in_client.get(
         reverse("office:members.list"), query_params={"filter": "all"}
@@ -231,11 +243,11 @@ def test_members_list_shows_balances_with_two_decimal_places(
 @pytest.mark.django_db
 def test_members_list_counts_paid_up_cents_as_zero(logged_in_client, book_member_fee):
     """1.10 + 1.10 + 1.10 - 3.30 leaves a float rest on SQLite."""
-    paid_up = Member.objects.create(name="Paid Up")
+    paid_up = Member.objects.create(given_name="Paid", family_name="Up")
     for _ in range(3):
         book_member_fee(paid_up, Decimal("1.10"), debit=True)
     book_member_fee(paid_up, Decimal("3.30"))
-    owes_a_cent = Member.objects.create(name="Owes A Cent")
+    owes_a_cent = Member.objects.create(given_name="Owes A", family_name="Cent")
     book_member_fee(owes_a_cent, Decimal("0.01"), debit=True)
 
     response = logged_in_client.get(
@@ -656,7 +668,7 @@ def welcome_template():
 def test_members_create_welcome_mail_with_current_data(
     member, logged_in_client, user, welcome_template
 ):
-    member.name = "Jona Renamed"
+    member.family_name = "Renamed"
     member.number = "42"
     member.save()
     assert WELCOME_MAIL_BUTTON in operations_page(logged_in_client, member)
@@ -720,7 +732,8 @@ def test_members_welcome_mail_is_not_offered_for_external_contacts(
     contact = Member.all_objects.create(
         email="contact@example.org",
         number="E1",
-        name="External Contact",
+        given_name="External",
+        family_name="Contact",
         membership_type=MemberTypes.EXTERNAL,
     )
 
@@ -850,7 +863,12 @@ def test_member_download_and_edit(member, membership, logged_in_client):
     response = logged_in_client.post(
         reverse("office:members.list.export"),
         {
-            "field_list": ["_internal_id", "member__name", "MemberSepa__iban"],
+            "field_list": [
+                "_internal_id",
+                "member__given_name",
+                "member__family_name",
+                "MemberSepa__iban",
+            ],
             "member_filter": "all",
             "export_format": "csv",
         },
@@ -860,10 +878,10 @@ def test_member_download_and_edit(member, membership, logged_in_client):
 
     response_body = b"".join(response.streaming_content)
 
-    assert member.name.encode("utf-8") in response_body
+    assert b",Jona,Than," in response_body
 
     new_body = response_body.replace(
-        f",{member.name},".encode(),
+        b",Than,",
         ",{},{}".format("Fnord!", "DE11520513735120710131").encode("utf-8"),
     )
 
@@ -880,7 +898,7 @@ def test_member_download_and_edit(member, membership, logged_in_client):
     assert new_response.status_code == 302
 
     new_member = Member.objects.filter(pk=member.pk).first()
-    assert new_member.name == "Fnord!"
+    assert new_member.name == "Jona Fnord!"
     assert new_member.profile_sepa.iban == "DE11520513735120710131"
 
 
@@ -917,7 +935,7 @@ def test_member_import_balance_without_timestamp_redirects_to_import(
     timestamp = fields["_internal_last_transaction"].name
     response = post_member_import(
         logged_in_client,
-        "{},{}\r\nJane Doe,10\r\n".format(fields["member__name"].name, balance),
+        "{},{}\r\nJane Doe,10\r\n".format(fields["member__family_name"].name, balance),
     )
 
     assert response.status_code == 302
@@ -947,7 +965,7 @@ def test_members_typeahead_returns_name_unchanged_as_json(
     # Markup is valid member data: the endpoint returns it unchanged as JSON and
     # leaves the output encoding to the consumer. This covers the data contract
     # only, not the rendering in office/members.js, which needs a browser.
-    member.name = name
+    member.given_name, member.family_name = None, name
     member.full_clean()
     member.save()
 

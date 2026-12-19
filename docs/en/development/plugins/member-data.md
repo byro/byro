@@ -45,6 +45,41 @@ values, such as `("Has agreed to receive the newsletter", "True"))`. If you do
 not implement this method, byro will display all relevant data from this
 profile directly.
 
+## The member name
+
+`Member.name` is computed by the database from the name fields of the
+member's contact type (`given_name`, `family_name`, `organization_name`,
+`role_name`). For a name that is not converted yet, it returns the previous
+name. Read it as before, but do not write it:
+
+* `Member(name=...)`, `Member.objects.create(name=...)` and the creating path
+  of `get_or_create()` or `update_or_create()` with `name` raise `TypeError`.
+  `save(update_fields=[..., "name"])` and the updating path of
+  `update_or_create(defaults={"name": ...})` raise `ValueError`.
+* `member.name = ...` followed by `save()`, and `Member.objects.update(name=...)`,
+  are ignored by Django without an error.
+
+To change a name, let `Member.name_changes()` check the submitted name fields
+and apply the result in one save:
+
+```python
+changes = member.name_changes({"given_name": "Anna", "family_name": "Müller"})
+for field, value in changes.items():
+    setattr(member, field, value)
+member.save()
+```
+
+It raises `django.core.exceptions.ValidationError` keyed by field, for example
+when the new name differs from a previous name that is not converted yet.
+Writing the name fields directly skips these checks. An import that used
+`Member.objects.update_or_create(number=..., defaults={"name": ...})`, as the
+import command of byro-shackspace does, has to look up or create the member
+without `name` and set the name through `name_changes()`.
+
+`Member.get_fields()` offers the fields `member__given_name`,
+`member__family_name`, `member__organization_name` and `member__role_name`.
+`member__name` is read-only there: its `setter` raises `NotImplementedError`.
+
 ## Custom views
 
 If you want to add an custom tab to a member's view related to your new

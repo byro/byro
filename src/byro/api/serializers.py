@@ -1,9 +1,11 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.fields import get_error_detail
 
 from byro.documents.models import Document, get_document_category_names
-from byro.members.models import Member, Membership
+from byro.members.models import NAME_PART_FIELDS, Member, Membership
 
 AUDIT_FIELDS = {"id", "member", "created", "modified", "created_by", "modified_by"}
 # Set by byro when a document is created, never by the client
@@ -48,6 +50,8 @@ class MemberSerializer(serializers.ModelSerializer):
     memberships = MembershipSerializer(many=True, read_only=True)
     balance = BalanceField(max_digits=10, decimal_places=2, read_only=True)
     is_active = serializers.BooleanField(read_only=True)
+    # Computed from the name fields; can be NULL for members without a name.
+    name = serializers.CharField(read_only=True, allow_null=True)
 
     class Meta:
         model = Member
@@ -55,6 +59,10 @@ class MemberSerializer(serializers.ModelSerializer):
             "id",
             "number",
             "name",
+            "given_name",
+            "family_name",
+            "organization_name",
+            "role_name",
             "address",
             "email",
             "member_contact_type",
@@ -72,6 +80,37 @@ class MemberSerializer(serializers.ModelSerializer):
             serializer_cls = _build_profile_serializer(profile_cls)
             fields[related_name] = serializer_cls(required=False)
         return fields
+
+    def validate(self, attrs):
+        errors = {}
+        if "legacy_name" in self.initial_data:
+            errors["legacy_name"] = ["This field is internal and cannot be written."]
+        if "name" in self.initial_data:
+            # A client may send back the name it read, as long as it is unchanged.
+            value = self.initial_data["name"]
+            current = self.instance.name if self.instance else None
+            if value != current and (value or current):
+                errors["name"] = [
+                    "This field is computed from given_name, family_name, "
+                    "organization_name or role_name and cannot be written."
+                ]
+        if errors:
+            raise serializers.ValidationError(errors)
+
+        # Only the name fields the client actually sent are passed on, so a
+        # missing field is never mistaken for an emptied one.
+        submitted = {
+            field: attrs.pop(field) for field in NAME_PART_FIELDS if field in attrs
+        }
+        member = self.instance or Member()
+        try:
+            changes = member.name_changes(
+                submitted, contact_type=attrs.get("member_contact_type")
+            )
+        except DjangoValidationError as e:
+            raise serializers.ValidationError(get_error_detail(e))
+        attrs.update(changes)
+        return attrs
 
     def create(self, validated_data):
         profile_data = {}

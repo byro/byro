@@ -89,7 +89,10 @@ def api_client(api_user):
 @pytest.fixture
 def other_member():
     return Member.objects.create(
-        email="other@hacker.space", number="2", name="Some One Else"
+        email="other@hacker.space",
+        number="2",
+        given_name="Some One",
+        family_name="Else",
     )
 
 

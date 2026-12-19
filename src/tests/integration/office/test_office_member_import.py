@@ -27,11 +27,11 @@ IMPORT_URL = "office:members.list.import"
 
 # The CSV from the issue: a balance, but no timestamp column. The first row
 # is the one that trips the check.
-BROKEN_CSV = "Name,Account balance\nJane Doe,10\nJohn Doe,5\n"
+BROKEN_CSV = "Given name(s),Family name,Account balance\nJane,Doe,10\nJohn,Doe,5\n"
 # The same file without the balance column, which is the supported case.
-WORKING_CSV = "Name\nJane Doe\nJohn Doe\n"
+WORKING_CSV = "Given name(s),Family name\nJane,Doe\nJohn,Doe\n"
 # A column that cannot be mapped exits before any row is written.
-UNMAPPABLE_CSV = "Name,Nonexistent column\nJane Doe,x\n"
+UNMAPPABLE_CSV = "Given name(s),Family name,Nonexistent column\nJane,Doe,x\n"
 
 
 def post_csv(client, body, importer=IMPORTER):

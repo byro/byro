@@ -41,14 +41,14 @@ def test_api_write_access(create_user, member, is_staff, is_superuser, allowed):
 
     response = api_client_for(user).patch(
         reverse("api:members-detail", kwargs={"pk": member.pk}),
-        {"name": "Changed Name"},
+        {"family_name": "Changed"},
         format="json",
     )
 
     member.refresh_from_db()
     if allowed:
         assert response.status_code == 200
-        assert member.name == "Changed Name"
+        assert member.name == "Jona Changed"
     else:
         assert response.status_code == 403
         assert member.name == old_name
@@ -100,12 +100,12 @@ def test_api_token_stops_working_when_backend_access_is_removed(
     assert client.get(url).status_code == 403
     response = client.patch(
         reverse("api:members-detail", kwargs={"pk": member.pk}),
-        {"name": "Changed Name"},
+        {"family_name": "Changed"},
         format="json",
     )
     assert response.status_code == 403
     member.refresh_from_db()
-    assert member.name != "Changed Name"
+    assert member.name != "Jona Changed"
 
     # granting access again revives the token, it was never deleted
     user.is_staff = True
@@ -142,7 +142,7 @@ def test_api_token_stops_working_after_oidc_group_sync(
     assert Token.objects.filter(user=user).count() == 1
     assert api.get(list_url).status_code == 403
     assert api.get(detail_url).status_code == 403
-    response = api.patch(detail_url, {"name": "Changed Name"}, format="json")
+    response = api.patch(detail_url, {"family_name": "Changed"}, format="json")
     assert response.status_code == 403
     member.refresh_from_db()
     assert member.name == old_name

@@ -92,6 +92,7 @@ urlpatterns = [
         include(
             [
                 path("data", members.MemberDataView.as_view(), name="members.data"),
+                path("name", members.MemberNameView.as_view(), name="members.name"),
                 path(
                     "timeline",
                     members.MemberTimelineView.as_view(),

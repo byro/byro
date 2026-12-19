@@ -115,7 +115,8 @@ class Command(BaseCommand):
     def create_members(self):
         has_left = Member.objects.create(
             number="1",
-            name="Francis Foundingmember",
+            given_name="Francis",
+            family_name="Foundingmember",
             address="Foo St 1\nSome Place",
             email="francis@group.org",
         )
@@ -131,7 +132,8 @@ class Command(BaseCommand):
 
         does_not_pay = Member.objects.create(
             number="2",
-            name="Yohnny Yolo",
+            given_name="Yohnny",
+            family_name="Yolo",
             address="Bar St 1\nSome Distant Place",
             email="yolo@group.org",
         )
@@ -146,7 +148,8 @@ class Command(BaseCommand):
 
         pays_occasionally = Member.objects.create(
             number="3",
-            name="Olga Occasional",
+            given_name="Olga",
+            family_name="Occasional",
             address="Currently unknown",
             email="olga@group.org",
         )
@@ -161,7 +164,8 @@ class Command(BaseCommand):
 
         pays_regularly = Member.objects.create(
             number="4",
-            name="Dennis Diligent",
+            given_name="Dennis",
+            family_name="Diligent",
             address="Best St 3\nFoo Town\nMy Country\nEarth\nUniverse",
             email="dennis@group.org",
         )
@@ -176,7 +180,8 @@ class Command(BaseCommand):
 
         pays_too_much = Member.objects.create(
             number="5",
-            name="Omar Overachiever",
+            given_name="Omar",
+            family_name="Overachiever",
             address="SuperBest St 3\nSuperFoo Town",
             email="omar@group.org",
         )
@@ -191,7 +196,8 @@ class Command(BaseCommand):
 
         will_join = Member.objects.create(
             number="6",
-            name="Francine Futuremember",
+            given_name="Francine",
+            family_name="Futuremember",
             address="Future St 3\nFuture Town",
             email="francine@group.org",
         )
@@ -205,7 +211,8 @@ class Command(BaseCommand):
 
         giver = Member.objects.create(
             number="7",
-            name="George Giver",
+            given_name="George",
+            family_name="Giver",
             address="Generous St 3\nEnd-of-the-rainbow Hearth",
             email="george@group.org",
         )
@@ -220,7 +227,8 @@ class Command(BaseCommand):
 
         is_payed_for = Member.objects.create(
             number="8",
-            name="Peter Partner",
+            given_name="Peter",
+            family_name="Partner",
             address="Commune St 3\nFamily Shire",
             email="peter@group.org",
         )
@@ -235,7 +243,8 @@ class Command(BaseCommand):
 
         pays_other = Member.objects.create(
             number="9",
-            name="Aaron Alsopayer",
+            given_name="Aaron",
+            family_name="Alsopayer",
             address="Commune St 3\nFamily Shire",
             email="aaron@group.org",
         )

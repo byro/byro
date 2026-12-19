@@ -64,6 +64,37 @@ another member is not reachable through a member's URL. The member is looked
 up after the authentication and permission checks, so `401` and `403` do not
 reveal whether a member exists.
 
+## Member names
+
+`name` is read-only. byro computes it from the name fields of the member's
+`member_contact_type`: `given_name` and `family_name` for `person`,
+`organization_name` for `organization`, `role_name` for `role`. For a name
+that is not converted yet (see
+[Converting names](../usage/members.md#converting-names)), `name` returns the
+previous name; that name itself is not part of the API.
+
+Writing names:
+
+* Write the name fields. Only the fields in the request change: a field left
+  out stays as it is, a field sent as `null` or `""` is cleared.
+* `name` may be sent back unchanged, for example after a GET; any other value
+  is answered with `400`. **This is a breaking change: `name` used to be
+  writable.** A request that contains `legacy_name` is always answered with
+  `400`.
+* Values for name fields of another contact type are answered with `400`,
+  unless they are the stored values; those are cleared when the contact type
+  changes.
+* A change of the contact type needs a name for the new type, and the API
+  cannot remove a name completely; both are answered with `400`.
+* For a name that is not converted yet: as soon as a name field of the
+  contact type has a value, every name field of the type must be sent (an
+  empty value counts), and the resulting name must be exactly the previous
+  name (spaces at the beginning and the end do not count). Otherwise the
+  answer is `400`, and the name has to be converted in the Office.
+* The full name can have at most 100 characters.
+
+Error responses name the field, for example `{"family_name": ["..."]}`.
+
 ## Filtering and search
 
 `/api/v1/members/` supports query parameters: `email` (exact, case

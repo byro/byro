@@ -91,8 +91,12 @@ SHARED_ADDRESS = "family@example.org"
 def family(configuration):
     """Two members sharing one address."""
     return (
-        Member.objects.create(email=SHARED_ADDRESS, number="10", name="Member A"),
-        Member.objects.create(email=SHARED_ADDRESS, number="11", name="Member B"),
+        Member.objects.create(
+            email=SHARED_ADDRESS, number="10", given_name="Member", family_name="A"
+        ),
+        Member.objects.create(
+            email=SHARED_ADDRESS, number="11", given_name="Member", family_name="B"
+        ),
     )
 
 
@@ -555,7 +559,8 @@ def add_member_in_office(client, configuration, email):
         reverse("office:members.add"),
         {
             "member__number": "2323",
-            "member__name": "Torsten Est",
+            "member__given_name": "Torsten",
+            "member__family_name": "Est",
             "member__email": email,
             "membership__start": str(now().date()),
             "membership__interval": "1",
@@ -674,7 +679,9 @@ def test_welcome_mail_created_again_is_addressed_to_the_member(
 def test_leave_mail_is_addressed_to_the_leaving_member(
     member, membership, logged_in_client, configuration
 ):
-    Member.objects.create(email=member.email, number="2", name="Same Address")
+    Member.objects.create(
+        email=member.email, number="2", given_name="Same", family_name="Address"
+    )
 
     response = logged_in_client.post(
         reverse("office:members.operations", kwargs={"pk": member.pk}),
@@ -706,7 +713,7 @@ def test_balance_reminders_are_addressed_to_their_members(
     member, membership, logged_in_client, configuration
 ):
     same_address = Member.objects.create(
-        email=member.email, number="2", name="Same Address"
+        email=member.email, number="2", given_name="Same", family_name="Address"
     )
     Membership.objects.create(
         member=same_address,
@@ -986,7 +993,7 @@ def test_balance_run_rolls_back_when_a_reminder_text_fails_for_a_member(
     member, membership, logged_in_client, configuration
 ):
     # Passes the check with a sample name, fails for a member without a name.
-    member.name = ""
+    member.given_name = member.family_name = None
     member.save()
     book_fees(member)
 
@@ -1150,7 +1157,8 @@ def test_data_disclosure_without_template_uses_the_default(
 def external_contact(configuration):
     return Member.all_objects.create(
         email="contact@example.org",
-        name="External Contact",
+        given_name="External",
+        family_name="Contact",
         membership_type=MemberTypes.EXTERNAL,
     )
 
@@ -1203,7 +1211,9 @@ def test_compose_link_works_for_an_external_contact(
 def test_compose_link_with_an_invalid_member_selects_nobody(
     member, logged_in_client, configuration, query
 ):
-    without_address = Member.objects.create(number="20", name="No Address", email="")
+    without_address = Member.objects.create(
+        number="20", given_name="No", family_name="Address", email=""
+    )
     query = query.format(without_address=without_address.pk)
 
     response = logged_in_client.get(f"{reverse('office:mails.compose')}?{query}")
@@ -1221,7 +1231,9 @@ def test_compose_link_with_an_invalid_member_selects_nobody(
 def test_compose_for_a_valid_member_shows_no_warning(
     member, logged_in_client, configuration
 ):
-    Member.objects.create(email="first@example.org", number="0", name="AAA First")
+    Member.objects.create(
+        email="first@example.org", number="0", given_name="AAA", family_name="First"
+    )
 
     response = logged_in_client.get(
         f"{reverse('office:mails.compose')}?to_type=member&to_member={member.pk}"
@@ -1251,7 +1263,9 @@ def test_compose_for_an_address_selects_no_member(
 def test_compose_rejects_a_manipulated_member(
     member, logged_in_client, configuration, mailoutbox, to_member, action
 ):
-    without_address = Member.objects.create(number="20", name="No Address", email="")
+    without_address = Member.objects.create(
+        number="20", given_name="No", family_name="Address", email=""
+    )
     data = compose_data(to_type="member", action=action)
     if to_member is not None:
         data["to_member"] = to_member.format(without_address=without_address.pk)

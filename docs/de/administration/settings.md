@@ -130,8 +130,16 @@ Angabe. Für jedes Feld lässt sich einstellen:
   lässt (`NOT NULL` ohne Vorgabewert), erscheinen automatisch als
   Pflichtfeld und lassen sich nicht aus dem Formular entfernen.
 
+Der Name ist ein einzelner Eintrag, „Name“; im Formular fragt er die
+Namensfelder des Kontakttyps ab (siehe
+[Mitglied anlegen](../usage/members.md#mitglied-anlegen)).
+
 Ohne gespeicherte Konfiguration zeigt byro eine sinnvolle Vorbelegung
-(Mitgliedsnummer, Name, Adresse, E-Mail, Beitragsbeginn, -intervall, -betrag).
+(Mitgliedsnummer, Kontakttyp, Name, Adresse, E-Mail, Beitragsbeginn,
+-intervall, -betrag). Der Kontakttyp lässt sich wie die anderen Felder
+entfernen. Eine ohne Kontakttyp gespeicherte Konfiguration behält ihre Felder
+und Positionen; ihr Formular legt dann nur Personen an. Nimm den Kontakttyp
+auf, um Organisationen oder Rollen zu erfassen.
 
 ## Über byro
 
