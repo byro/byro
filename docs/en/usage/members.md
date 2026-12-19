@@ -22,6 +22,12 @@ own page: [Memberships and fees](memberships-and-fees.md).
   proposals, All. "Active" means: at least one membership that started in
   the past and either has no end or an end in the future - a computed
   property, not a field you set manually.
+* **Sorting**: clicking a column header sorts by that column; a second
+  click reverses the order. Membership numbers sort by length first, so 2
+  comes before 10. Names sort by the "Name (sort order)" field, or by the
+  full name if that field is empty. Sorting by balance in ascending order
+  shows the largest debts first. Without a chosen column, the newest
+  members come first. Filter, search and page changes keep the order.
 
 The same search is available as autocomplete elsewhere in the Office, for
 example to match a payment to a member during bank import (see the Finances

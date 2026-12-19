@@ -24,6 +24,13 @@ Zahlungsintervalle stehen auf einer eigenen Seite:
   mit Beginn in der Vergangenheit und ohne Ende oder einem Ende in der
   Zukunft – das ist eine berechnete Eigenschaft, kein eigenes Feld, das du
   manuell setzt.
+* **Sortierung**: Ein Klick auf einen Spaltenkopf sortiert nach dieser
+  Spalte, ein zweiter Klick kehrt die Reihenfolge um. Mitgliedsnummern
+  werden zuerst nach Länge sortiert, 2 steht also vor 10. Namen werden nach
+  dem Feld „Name (Sortierreihenfolge)“ sortiert, bei leerem Feld nach dem
+  vollen Namen. Aufsteigend nach Saldo sortiert stehen die größten
+  Rückstände oben. Ohne gewählte Spalte stehen die neuesten Mitglieder oben.
+  Filter, Suche und Seitenwechsel behalten die Reihenfolge bei.
 
 Dieselbe Suche steht als Autovervollständigung an anderen Stellen im Office
 zur Verfügung, zum Beispiel um beim Bankimport eine Zahlung einem Mitglied

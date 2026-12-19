@@ -6,6 +6,7 @@ from dateutil.relativedelta import relativedelta
 from django.db import models, transaction
 from django.db.models import Q
 from django.db.models.fields.related import OneToOneRel
+from django.db.models.functions import Coalesce, Round
 from django.urls import reverse
 from django.utils.functional import classproperty
 from django.utils.safestring import mark_safe
@@ -113,6 +114,37 @@ class MemberQuerySet(models.QuerySet):
             )
             .order_by("-id")
             .distinct()
+        )
+
+    def with_balance(self):
+        """Annotate ``current_balance``, the same value as ``Member.balance``.
+
+        The balance is a correlated subquery rather than an aggregate over
+        ``bookings``, so that joins on other relations (memberships, change
+        proposals) cannot multiply it. It is rounded to cents because SQLite
+        sums decimals as floats, which leaves rests like -4.4e-16 for a
+        member who has paid in full."""
+        fees_receivable = SpecialAccounts.fees_receivable
+        credit = Q(credit_account=fees_receivable)
+        debit = Q(debit_account=fees_receivable)
+        zero = Decimal("0.00")
+        balances = (
+            Booking.objects.filter(
+                credit | debit,
+                member=models.OuterRef("pk"),
+                transaction__value_datetime__lte=now(),
+            )
+            .values("member")
+            .annotate(
+                balance=models.Sum("amount", filter=credit, default=zero)
+                - models.Sum("amount", filter=debit, default=zero)
+            )
+            .values("balance")
+        )
+        return self.annotate(
+            current_balance=Round(
+                Coalesce(models.Subquery(balances), models.Value(zero)), 2
+            )
         )
 
 

@@ -244,6 +244,26 @@ def partial_transaction():
 
 
 @pytest.fixture
+def book_member_fee():
+    """Books an amount for a member on the fees receivable account: a credit
+    (payment) by default, a debit (fee due) with ``debit=True``."""
+
+    def book(member, amount, *, debit=False, account=None, value_datetime=None):
+        transaction = Transaction.objects.create(
+            value_datetime=value_datetime or now(), user_or_context="test"
+        )
+        method = transaction.debit if debit else transaction.credit
+        return method(
+            account=account or SpecialAccounts.fees_receivable,
+            amount=amount,
+            member=member,
+            user_or_context="test",
+        )
+
+    return book
+
+
+@pytest.fixture
 def mail_template():
     return MailTemplate.objects.create(
         subject="Test Mail", text="Hi!\nThis is just a test mail.\nThe robo clerk"

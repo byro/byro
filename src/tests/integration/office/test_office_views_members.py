@@ -1,4 +1,6 @@
+import re
 import threading
+from decimal import Decimal
 
 import pytest
 from dateutil.relativedelta import relativedelta
@@ -21,9 +23,10 @@ from byro.mails.models import (
     PGPKeyStatus,
     RecipientType,
 )
-from byro.members.models import FeeIntervals, Member, MemberTypes
+from byro.members.models import FeeIntervals, Member, Membership, MemberTypes
 from byro.members.timeline import get_document_timeline
 from byro.office.views import members as members_views
+from byro.public.models import MemberChangeProposal
 
 pytestmark = pytest.mark.usefixtures("configuration")
 
@@ -71,6 +74,207 @@ def test_all_members_list(member, membership, inactive_member, logged_in_client)
     assert response.status_code == 200, content
     assert member.name in content
     assert inactive_member.name in content
+
+
+@pytest.fixture
+def sortable_members(book_member_fee):
+    """Four members whose orders by number, name and balance all differ."""
+    anna = Member.objects.create(number="10", name="Anna Zeller", order_name="Zeller")
+    bob = Member.objects.create(number="2", name="Bob Adams", order_name="Adams")
+    carla = Member.objects.create(number=None, name="Carla Mayer", order_name="")
+    dora = Member.objects.create(number="1", name="Dora Berg", order_name=None)
+    book_member_fee(anna, 50, debit=True)
+    book_member_fee(carla, 20)
+    book_member_fee(dora, 5, debit=True)
+    return anna, bob, carla, dora
+
+
+def member_list_names(client, query):
+    response = client.get(reverse("office:members.list"), query_params=query)
+    assert response.status_code == 200, response.content.decode()
+    return [m.name for m in response.context["members"]]
+
+
+NEWEST_FIRST = ["Dora Berg", "Carla Mayer", "Bob Adams", "Anna Zeller"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "sort,expected",
+    [
+        ("number", ["Dora Berg", "Bob Adams", "Anna Zeller", "Carla Mayer"]),
+        ("-number", ["Anna Zeller", "Bob Adams", "Dora Berg", "Carla Mayer"]),
+        ("name", ["Bob Adams", "Carla Mayer", "Dora Berg", "Anna Zeller"]),
+        ("-name", ["Anna Zeller", "Dora Berg", "Carla Mayer", "Bob Adams"]),
+        ("balance", ["Anna Zeller", "Dora Berg", "Bob Adams", "Carla Mayer"]),
+        ("-balance", ["Carla Mayer", "Bob Adams", "Dora Berg", "Anna Zeller"]),
+        ("", NEWEST_FIRST),
+        ("email", NEWEST_FIRST),
+        ("current_balance", NEWEST_FIRST),
+    ],
+)
+def test_members_list_sorting(sortable_members, logged_in_client, sort, expected):
+    assert member_list_names(logged_in_client, {"filter": "all", "sort": sort}) == (
+        expected
+    )
+
+
+@pytest.mark.django_db
+def test_members_list_sorts_names_ignoring_case(logged_in_client):
+    Member.objects.create(name="Wim Zander", order_name="Zander")
+    Member.objects.create(name="Eva van Dijk", order_name="van Dijk")
+    Member.objects.create(name="Udo Abel", order_name="Abel")
+    assert member_list_names(logged_in_client, {"filter": "all", "sort": "name"}) == [
+        "Udo Abel",
+        "Eva van Dijk",
+        "Wim Zander",
+    ]
+
+
+@pytest.mark.django_db
+def test_members_list_sorts_empty_names_last(logged_in_client):
+    Member.objects.create(name="", number="1")
+    Member.objects.create(name="Anna", number="2")
+    for sort in ("name", "-name"):
+        response = logged_in_client.get(
+            reverse("office:members.list"), query_params={"filter": "all", "sort": sort}
+        )
+        assert [m.number for m in response.context["members"]] == ["2", "1"]
+
+
+@pytest.mark.django_db
+def test_members_list_sorts_empty_numbers_last(logged_in_client):
+    Member.objects.create(number="", name="Empty")
+    Member.objects.create(number="3", name="Three")
+    Member.objects.create(number=None, name="Missing")
+    for sort in ("number", "-number"):
+        assert member_list_names(logged_in_client, {"filter": "all", "sort": sort}) == [
+            "Three",
+            "Empty",
+            "Missing",
+        ]
+
+
+@pytest.mark.django_db
+def test_members_list_keeps_sort_across_pages(
+    sortable_members, logged_in_client, monkeypatch
+):
+    monkeypatch.setattr(members_views.MemberListView, "paginate_by", 2)
+    response = logged_in_client.get(
+        reverse("office:members.list"),
+        query_params={"filter": "all", "sort": "number", "page": "2"},
+    )
+    content = response.content.decode()
+    assert response.status_code == 200, content
+    assert [m.name for m in response.context["members"]] == [
+        "Anna Zeller",
+        "Carla Mayer",
+    ]
+    assert 'href="?filter=all&amp;sort=number&amp;page=1"' in content
+    assert 'href="?filter=all&amp;sort=-number"' in content
+
+
+@pytest.mark.django_db
+def test_members_list_sorts_members_with_negative_balance(
+    sortable_members, logged_in_client
+):
+    query = {"filter": "negbalance"}
+    assert member_list_names(logged_in_client, {**query, "sort": "balance"}) == [
+        "Anna Zeller",
+        "Dora Berg",
+    ]
+    assert member_list_names(logged_in_client, {**query, "sort": "-balance"}) == [
+        "Dora Berg",
+        "Anna Zeller",
+    ]
+
+
+@pytest.mark.django_db
+def test_members_list_sort_links_keep_filter_and_search(
+    sortable_members, logged_in_client
+):
+    response = logged_in_client.get(
+        reverse("office:members.list"),
+        query_params={"filter": "all", "q": "Bob", "sort": "name", "page": "1"},
+    )
+    content = response.content.decode()
+    assert response.status_code == 200, content
+    assert 'href="?filter=all&amp;q=Bob&amp;sort=-name"' in content
+    assert 'href="?filter=all&amp;q=Bob&amp;sort=number"' in content
+    assert 'href="?filter=all&amp;q=Bob&amp;sort=balance"' in content
+    assert content.count("aria-sort=") == 1
+    assert 'aria-sort="ascending"' in content
+    assert '<input type="hidden" name="sort" value="name">' in content
+    assert 'value="Bob"' in content
+
+
+@pytest.mark.django_db
+def test_members_list_shows_balances_with_two_decimal_places(
+    logged_in_client, book_member_fee
+):
+    book_member_fee(Member.objects.create(name="Pays Cents"), Decimal("12.50"))
+    owes = Member.objects.create(name="Owes Money")
+    book_member_fee(owes, 30)
+    book_member_fee(owes, 35, debit=True)
+    Member.objects.create(name="No Bookings")
+
+    response = logged_in_client.get(
+        reverse("office:members.list"), query_params={"filter": "all"}
+    )
+
+    balances = re.findall(
+        r"<td>\s*<span[^>]*>\s*(\S+)\s*</span>\s*</td>", response.content.decode()
+    )
+    assert balances == ["0.00", "-5.00", "12.50"]
+
+
+@pytest.mark.django_db
+def test_members_list_counts_paid_up_cents_as_zero(logged_in_client, book_member_fee):
+    """1.10 + 1.10 + 1.10 - 3.30 leaves a float rest on SQLite."""
+    paid_up = Member.objects.create(name="Paid Up")
+    for _ in range(3):
+        book_member_fee(paid_up, Decimal("1.10"), debit=True)
+    book_member_fee(paid_up, Decimal("3.30"))
+    owes_a_cent = Member.objects.create(name="Owes A Cent")
+    book_member_fee(owes_a_cent, Decimal("0.01"), debit=True)
+
+    response = logged_in_client.get(
+        reverse("office:members.list"), query_params={"filter": "all"}
+    )
+    balances = {m.name: m.current_balance for m in response.context["members"]}
+
+    assert balances == {"Paid Up": 0, "Owes A Cent": Decimal("-0.01")}
+    assert member_list_names(logged_in_client, {"filter": "negbalance"}) == [
+        "Owes A Cent"
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("_filter", ["active", "pending", "negbalance"])
+def test_members_queryset_balance_with_joined_relations(
+    member, membership, book_member_fee, _filter
+):
+    Membership.objects.create(
+        member=member,
+        start=membership.start,
+        amount=10,
+        interval=FeeIntervals.MONTHLY,
+    )
+    MemberChangeProposal.objects.create(
+        member=member, field_id="member__name", new_value="Jo"
+    )
+    MemberChangeProposal.objects.create(
+        member=member, field_id="member__email", new_value="jo@example.org"
+    )
+    book_member_fee(member, 20, debit=True)
+    book_member_fee(member, 5)
+
+    members = list(
+        members_views.MemberListMixin().get_members_queryset(_filter=_filter)
+    )
+
+    assert [m.pk for m in members] == [member.pk]
+    assert members[0].current_balance == member.balance == Decimal("-15")
 
 
 @pytest.fixture
@@ -268,6 +472,25 @@ def test_members_export_list_csv(member, membership, inactive_member, logged_in_
         )
         in content
     )
+
+
+@pytest.mark.django_db
+def test_members_export_list_with_negative_balance(sortable_members, logged_in_client):
+    anna, _, _, dora = sortable_members
+    response = logged_in_client.post(
+        reverse("office:members.list.export"),
+        {
+            "member_filter": "negbalance",
+            "export_format": "csv",
+            "field_list": ["_internal_id", "member__name"],
+        },
+    )
+    assert response.status_code == 200
+    content = b"".join(response.streaming_content).decode()
+    assert content.splitlines()[1:] == [
+        f"{dora.pk},{dora.name}",
+        f"{anna.pk},{anna.name}",
+    ]
 
 
 @pytest.mark.django_db

@@ -17,11 +17,13 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q, Value
+from django.db.models.functions import Coalesce, Length, Lower, NullIf
 from django.dispatch import receiver
 from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.functional import cached_property
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import override
@@ -93,8 +95,10 @@ class MemberView(DetailView):
 
 class MemberListMixin:
     def get_members_queryset(self, search=None, _filter="active"):
-        qs = Member.objects.all().annotate(
-            pending_changes_count=Count("change_proposals")
+        qs = (
+            Member.objects.all()
+            .annotate(pending_changes_count=Count("change_proposals"))
+            .with_balance()
         )
         if search:
             qs = qs.filter(Member.get_query_for_search(search))
@@ -108,7 +112,7 @@ class MemberListMixin:
         if _filter == "all":
             pass
         elif _filter == "negbalance":
-            return [m for m in qs.order_by("-id").distinct() if m.balance < 0]
+            qs = qs.filter(current_balance__lt=0)
         elif _filter == "pending":
             qs = qs.filter(change_proposals__isnull=False)
         elif _filter == "inactive":
@@ -134,22 +138,69 @@ def _run_balance_refresh():
         cache.delete(_BALANCE_REFRESH_LOCK)
 
 
+_member_number = NullIf("number", Value(""))
+
+#: Sort keys of the member list and the expressions each one orders by. A
+#: leading "-" in the ``sort`` parameter reverses the order. Empty values
+#: count as missing, so that they sort last like NULL.
+MEMBER_LIST_SORTING = {
+    # Shorter numbers first, so that 2 comes before 10.
+    "number": (Length(_member_number), _member_number),
+    # Lower() keeps "van Dijk" between A and Z. Letters outside ASCII follow
+    # the database: PostgreSQL uses its collation, SQLite sorts them after Z.
+    "name": (
+        Lower(Coalesce(NullIf("order_name", Value("")), NullIf("name", Value("")))),
+        F("name"),
+    ),
+    "balance": (F("current_balance"),),
+}
+
+
 class MemberListView(MemberListMixin, ListView):
     template_name = "office/member/list.html"
     context_object_name = "members"
     model = Member
     paginate_by = 50
 
+    @cached_property
+    def sort(self):
+        """The requested sort parameter, or "" if it is not a known sort key."""
+        sort = self.request.GET.get("sort", "")
+        return sort if sort.removeprefix("-") in MEMBER_LIST_SORTING else ""
+
     def get_queryset(self):
         search = self.request.GET.get("q")
         _filter = self.request.GET.get("filter", "active")
-        return self.get_members_queryset(search, _filter)
+        qs = self.get_members_queryset(search, _filter)
+        if self.sort:
+            descending = self.sort.startswith("-")
+            expressions = MEMBER_LIST_SORTING[self.sort.removeprefix("-")]
+            qs = qs.order_by(
+                *(
+                    e.desc(nulls_last=True) if descending else e.asc(nulls_last=True)
+                    for e in expressions
+                ),
+                "pk",
+            )
+        return qs
 
     def get_context_data(self, **kwargs):
         from django.core.cache import cache
 
         context = super().get_context_data(**kwargs)
         context["balance_refresh_running"] = bool(cache.get(_BALANCE_REFRESH_LOCK))
+        context["sort"] = self.sort
+        context["sort_columns"] = {
+            key: {
+                "direction": (
+                    "ascending"
+                    if self.sort == key
+                    else "descending" if self.sort == f"-{key}" else ""
+                ),
+                "next": f"-{key}" if self.sort == key else key,
+            }
+            for key in MEMBER_LIST_SORTING
+        }
         return context
 
     def post(self, request, *args, **kwargs):
