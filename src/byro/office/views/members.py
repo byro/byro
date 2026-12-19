@@ -15,6 +15,7 @@ from django import forms
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Count, Q
 from django.dispatch import receiver
@@ -39,14 +40,14 @@ from byro.mails.forms import MemberPGPFingerprintForm, MemberPGPKeyUploadForm
 from byro.mails.models import EMail, MailTemplate, MemberPGPKey, PGPKeySource
 from byro.mails.pgp import import_member_key, normalize_fingerprint
 from byro.mails.registration import PGP_REGISTRATION_FIELD
+from byro.mails.send import SendMailException
 from byro.members.forms import CreateMemberForm
-from byro.members.models import Member, Membership
+from byro.members.models import Member, Membership, MemberTypes
 from byro.members.signals import (
     leave_member,
     leave_member_mail_information,
     leave_member_office_mail_information,
     new_member,
-    new_member_mail_information,
     new_member_office_mail_information,
     update_member,
 )
@@ -749,22 +750,10 @@ class MemberCreateView(FormView):
                 )
         config = Configuration.get_solo()
 
-        if config.welcome_member_template and form.instance.email:
-            context = {
-                "name": config.name,
-                "contact": config.mail_from,
-                "number": form.instance.number,
-                "member_name": form.instance.name,
-            }
-            responses = [
-                r[1]
-                for r in new_member_mail_information.send_robust(sender=form.instance)
-                if r
-            ]
-            context["additional_information"] = "\n".join(responses).strip()
-            config.welcome_member_template.to_mail(
-                member=form.instance, context=context
-            )
+        if form.instance.email:
+            welcome_email = form.instance.welcome_email
+            if welcome_email:
+                welcome_email.save()
         if config.welcome_office_template:
             context = {"member_name": form.instance.name}
             responses = [
@@ -1311,6 +1300,22 @@ class MemberOperationsView(MultipleFormsMixin, MemberView):
             )
         )
 
+        # Create the welcome mail again, under the same condition as when
+        # adding a member: no welcome template, no welcome mail.
+        if (
+            member.membership_type == MemberTypes.MEMBER
+            and Configuration.get_solo().welcome_member_template
+        ):
+            retval.append(
+                (
+                    "member_welcome_email",
+                    _("Welcome mail"),
+                    forms.Form,
+                    {"create": _("Create welcome mail")},
+                    self.create_welcome_email,
+                )
+            )
+
         return retval
 
     def get_redirect_url(self):
@@ -1445,6 +1450,31 @@ class MemberOperationsView(MultipleFormsMixin, MemberView):
                 config.leave_office_template.to_mail(
                     email=config.backoffice_mail, context=context
                 )
+
+    @transaction.atomic
+    def create_welcome_email(self, form, active_buttons):
+        member = self.get_member()
+        try:
+            validate_email(member.email or "")
+        except ValidationError:
+            messages.error(
+                self.request,
+                _(
+                    "This member has no valid email address, so no welcome mail was created."
+                ),
+            )
+            return
+        try:
+            mail = member.welcome_email
+        except SendMailException as e:
+            messages.error(self.request, str(e))
+            return
+        mail.save()
+        member.log(self, ".welcome_email_created")
+        messages.success(
+            self.request,
+            _("A welcome mail with the current member data was placed in the outbox."),
+        )
 
 
 class MemberListTypeaheadView(View):

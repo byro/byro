@@ -24,6 +24,7 @@ from byro.common.models.configuration import Configuration
 from byro.documents.models import Document
 from byro.mails.models import EMail, MailTemplate
 from byro.members.models import FeeIntervals, Member, Membership
+from byro.members.signals import new_member_mail_information
 from byro.plugins.sepa.models import MemberSepa
 
 
@@ -44,6 +45,22 @@ def member_page_url_footer(configuration):
     configuration.member_mail_footer = {"en": "Member page: {member_page_url}"}
     configuration.save()
     return configuration
+
+
+@pytest.fixture
+def mail_information_receiver():
+    """Connect receivers to ``new_member_mail_information``, as a plugin
+    would, for the duration of one test."""
+    connected = []
+
+    def connect(receiver):
+        new_member_mail_information.connect(receiver, weak=False)
+        connected.append(receiver)
+
+    yield connect
+
+    for receiver in connected:
+        new_member_mail_information.disconnect(receiver)
 
 
 @pytest.fixture

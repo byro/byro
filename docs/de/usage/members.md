@@ -67,7 +67,7 @@ Ein Mitglied öffnen zeigt mehrere Reiter:
 | Daten | Kernfelder, alle Mitgliedschaften, neue Mitgliedschaft anlegen, Profil-Plugin-Felder, Änderungsvorschläge |
 | Zeitleiste | zusammengeführter Verlauf aus Finanzen, Mails, Vorgängen und Dokumenten |
 | Finanzen | Buchungen dieses Mitglieds (siehe die Finanzen-Seite, sobald sie entsteht) |
-| Vorgänge | Austritt, Saldenkorrektur (siehe unten) |
+| Vorgänge | Austritt, Saldenkorrektur, Willkommensmail (siehe unten) |
 | Mails | an dieses Mitglied gesendete Mails (siehe die Kommunikations-Seite, sobald sie entsteht) |
 | PGP | Mitgliedsschlüssel verwalten (siehe [PGP-Mailverschlüsselung](../administration/pgp.md#mitgliedsschlussel)) |
 | Dokumente | Dokumente dieses Mitglieds hoch- und herunterladen (siehe unten) |
@@ -114,6 +114,22 @@ zwei Gründen:
 Beträge lassen sich relativ (addieren/subtrahieren) oder absolut (Zielsaldo)
 eingeben. Details zum Kontenmodell dahinter stehen auf der Finanzen-Seite,
 sobald sie entsteht.
+
+### Willkommensmail erneut erstellen
+
+Ebenfalls im Reiter „Vorgänge“: „Willkommensmail erstellen“ legt eine neue
+Willkommensmail für dieses Mitglied in den Postausgang, zum Beispiel nach
+einer geänderten E-Mail-Adresse oder wenn das Mitglied beim Anlegen noch
+keine hatte. Die Mail entsteht aus der Willkommensvorlage und den aktuellen
+Daten des Mitglieds, einschließlich der Angaben von Plugins (etwa dem Link zur
+[Mitgliederseite](member-page.md#zugang)). Wie jede Mail an ein Mitglied ist
+sie an das Mitglied adressiert und geht an die Adresse, die es beim Versand
+hat. An die Benachrichtigungsadresse geht keine Mail.
+
+Die Aktion gibt es nur für Mitglieder, nicht für externe Kontakte, und nur,
+wenn eine Willkommensvorlage konfiguriert ist. Hat das Mitglied keine gültige
+E-Mail-Adresse, erstellt byro keine Mail und zeigt einen Fehler an. Jede so
+erstellte Willkommensmail wird im Log des Mitglieds festgehalten.
 
 ### Dokumente
 

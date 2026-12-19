@@ -11,6 +11,7 @@ from django.utils.functional import classproperty
 from django.utils.safestring import mark_safe
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import override
 
 from byro.bookkeeping.models import Booking, Transaction
 from byro.bookkeeping.special_accounts import SpecialAccounts
@@ -18,6 +19,7 @@ from byro.common.models import Configuration, LogEntry, LogTargetMixin
 from byro.common.models.auditable import Auditable
 from byro.common.models.choices import Choices
 from byro.common.templatetags.format_with_currency import format_with_currency
+from byro.members.signals import new_member_mail_information
 
 
 class Field:
@@ -469,6 +471,47 @@ class Member(Auditable, models.Model, LogTargetMixin):
             "data": key_value_text,
             "number": self.number,
             "balance": format_with_currency(self.balance, long_form=True),
+        }
+        return template.to_mail(member=self, context=context, save=False)
+
+    @property
+    def welcome_email(self):
+        """The welcome mail for this member with their current data, not
+        saved yet. None if no welcome template is configured.
+
+        Raises SendMailException if the template cannot be rendered or a
+        receiver of new_member_mail_information fails.
+        """
+        from byro.mails.send import SendMailException
+
+        config = Configuration.get_solo()
+        template = config.welcome_member_template
+        if not template:
+            return None
+        # The plugin lines are part of the mail, so they use the language the
+        # mail is rendered in, not the language of the current request.
+        with override(config.language):
+            responses = new_member_mail_information.send_robust(sender=self)
+            information = [
+                str(response)
+                for _receiver, response in responses
+                if response and not isinstance(response, Exception)
+            ]
+        # Failures are raised outside the override, so the office user reads
+        # the error in the language of the request.
+        for _receiver, response in responses:
+            if isinstance(response, Exception):
+                raise SendMailException(
+                    _(
+                        "A plugin could not add its information to the welcome mail: {error}"
+                    ).format(error=response)
+                )
+        context = {
+            "name": config.name,
+            "contact": config.mail_from,
+            "number": self.number,
+            "member_name": self.name,
+            "additional_information": "\n".join(information).strip(),
         }
         return template.to_mail(member=self, context=context, save=False)
 

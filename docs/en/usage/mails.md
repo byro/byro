@@ -7,8 +7,9 @@ action.
 ## Where mail comes from
 
 * **Generated automatically**: welcome and leave mail (see
-  [Creating a member](members.md#creating-a-member) and
-  [Joining and leaving](members.md#joining-and-leaving)), data disclosures
+  [Creating a member](members.md#creating-a-member),
+  [Creating the welcome mail again](members.md#creating-the-welcome-mail-again)
+  and [Joining and leaving](members.md#joining-and-leaving)), data disclosures
   (single or as a bulk action, see
   [Members](members.md#data-disclosure)), reminder mail from the fee
   reconciliation (see [Bulk actions](members.md#bulk-actions)), reminders

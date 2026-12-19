@@ -152,6 +152,8 @@
                                             {% trans "Membership entry changed" %}
                                         {% elif entry.subtype == "document-created" %}
                                             {% trans "Document uploaded" %}
+                                        {% elif entry.subtype == "welcome-email-created" %}
+                                            {% trans "Welcome mail created" %}
                                         {% else %}
                                             {{ entry.instance.action_type }}
                                         {% endif %}
