@@ -1198,7 +1198,7 @@ msgstr "Beginn"
 msgid "End"
 msgstr "Ende"
 
-#: byro/members/models.py:495
+#: byro/members/models.py:504
 #, python-brace-format
 msgid "A plugin could not add its information to the welcome mail: {error}"
 msgstr ""

@@ -606,6 +606,24 @@ def test_welcome_mail_contains_the_data_of_the_new_member(
 
 
 @pytest.mark.django_db
+def test_welcome_mail_adds_plugin_information_in_the_configured_language(
+    logged_in_client, configuration
+):
+    configuration.language = "de"
+    configuration.save()
+
+    add_member_in_office(logged_in_client, configuration, "torsten@example.org")
+
+    new_member = Member.objects.get(number="2323")
+    welcome = EMail.objects.get(
+        template=Configuration.get_solo().welcome_member_template
+    )
+    url = new_member.profile_memberpage.get_url()
+    assert f"Deine persönliche Mitgliedsseite ist hier: {url}" in welcome.text
+    assert "Your personal member page" not in welcome.text
+
+
+@pytest.mark.django_db
 def test_welcome_mail_skips_empty_plugin_information(
     logged_in_client, configuration, mail_information_receiver
 ):

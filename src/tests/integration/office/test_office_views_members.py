@@ -604,6 +604,22 @@ def test_members_create_welcome_mail_takes_lazy_plugin_information(
 
 
 @pytest.mark.django_db
+def test_members_welcome_mail_adds_plugin_information_in_the_configured_language(
+    member, logged_in_client, welcome_template
+):
+    config = Configuration.get_solo()
+    config.language = "de"
+    config.save()
+
+    create_welcome_mail(logged_in_client, member)
+
+    text = EMail.objects.get().text
+    url = member.profile_memberpage.get_url()
+    assert f"Deine persönliche Mitgliedsseite ist hier: {url}" in text
+    assert "Your personal member page" not in text
+
+
+@pytest.mark.django_db
 def test_member_download_and_edit(member, membership, logged_in_client):
     response = logged_in_client.post(
         reverse("office:members.list.export"),

@@ -11,6 +11,7 @@ from django.utils.functional import classproperty
 from django.utils.safestring import mark_safe
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import override
 
 from byro.bookkeeping.models import Booking, Transaction
 from byro.bookkeeping.special_accounts import SpecialAccounts
@@ -487,16 +488,22 @@ class Member(Auditable, models.Model, LogTargetMixin):
         template = config.welcome_member_template
         if not template:
             return None
-        information = []
-        for _receiver, response in new_member_mail_information.send_robust(sender=self):
+        # The plugin lines are part of the mail, so they use the language the
+        # mail is rendered in, not the language of the current request.
+        with override(config.language):
+            responses = new_member_mail_information.send_robust(sender=self)
+            information = [
+                str(response)
+                for _receiver, response in responses
+                if response and not isinstance(response, Exception)
+            ]
+        for _receiver, response in responses:
             if isinstance(response, Exception):
                 raise SendMailException(
                     _(
                         "A plugin could not add its information to the welcome mail: {error}"
                     ).format(error=response)
                 )
-            if response:
-                information.append(str(response))
         context = {
             "name": config.name,
             "contact": config.mail_from,
